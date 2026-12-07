@@ -12,7 +12,7 @@ A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 
 | `blender/build.py` | Builds the whole Blender scene from code |
 | `blender/nil-other-98.blend` | The built scene, fonts packed in |
 | `fonts/` | Outfit, Doto, JetBrains Mono (SIL Open Font License) |
-| `export/` | Final MP4 and thumbnail |
+| `export/` | Final MP4 (`pac-the-other-98.mp4`) and LinkedIn thumbnail (frame 218) |
 
 ## Rebuild and render
 
@@ -29,7 +29,7 @@ blender -b /tmp/nil/nil.blend -a
 Frames land in `/tmp/nil/frames/`. Encode them:
 
 ```bash
-ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -movflags +faststart export/nil-other-98.mp4
+ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 16 -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart export/pac-the-other-98.mp4
 ```
 
 ## Changing copy
