@@ -1,6 +1,6 @@
 # The Other 98%: NIL motion graphic
 
-A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 fps. Built to work on mute, with a synthesized score and sound design for sound-on viewers.
+A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 fps. Built to work on mute, with Evan's narration, a synthesized score and sound design for sound-on viewers.
 
 ## Files
 
@@ -8,8 +8,10 @@ A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 
 |---|---|
 | `linkedin-post.md` | Post copy, passed the PAC ship gate |
 | `onscreen-copy.md` | Every line that appears in the video, passed the PAC ship gate |
-| `narration-script.md` | Timed narration lines (passed the PAC ship gate) and how to record them |
+| `narration-script.md` | The recorded narration, where each line lands and how it was cleaned |
 | `audio/build_audio.py` | Synthesizes the score and sound effects, each cue on its frame |
+| `audio/mix_voice.py` | Cleans the voiceover, places each phrase on its moment, ducks the score and masters the mix |
+| `audio/source/vo-take-6.m4a` | Evan's original voiceover take |
 | `storyboard/storyboard.html` | The approved storyboard |
 | `blender/build.py` | Builds the whole Blender scene from code |
 | `blender/nil-other-98.blend` | The built scene, fonts packed in |
@@ -34,10 +36,16 @@ Frames land in `/tmp/nil/frames/`. Build the audio (needs `pip install numpy sci
 python3 audio/build_audio.py /tmp/nil/audio
 ```
 
-That writes `music.wav`, `sfx.wav`, `mix.wav` (mastered to -16 LUFS) and `cues.json`, the cue sheet. Encode the frames with the mix:
+That writes `music.wav`, `sfx.wav`, `mix.wav` (music and effects only, mastered to -16 LUFS) and `cues.json`, the cue sheet. Add the narration:
 
 ```bash
-ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -i /tmp/nil/audio/mix.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 16 -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 256k -ar 48000 -shortest -movflags +faststart export/pac-the-other-98.mp4
+python3 audio/mix_voice.py audio/source/vo-take-6.m4a /tmp/nil/audio
+```
+
+That also needs `pip install noisereduce` and writes `voice.wav`, `mix_vo.wav` (-14 LUFS) and `voice_cues.json`. Encode the frames with the narrated mix (use `mix.wav` instead for a music-only cut):
+
+```bash
+ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -i /tmp/nil/audio/mix_vo.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 16 -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 256k -ar 48000 -shortest -movflags +faststart export/pac-the-other-98.mp4
 ```
 
 ## Audio
