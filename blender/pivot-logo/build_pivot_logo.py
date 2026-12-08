@@ -1,18 +1,24 @@
 """
-PIVOT Athletic Consulting - 3D logo still (Blender 5.x, Cycles)
+PIVOT Athletic Consulting - 3D logo still and reveal (Blender 5.x, Cycles)
 
 Builds the full scene from scratch: extruded PIVOT letters, the O ring,
 the faceted gold compass star, the gold tagline, a navy wall, studio
-lighting, camera and compositor glow.
+lighting, camera, compositor glow and (optionally) the 5-second reveal.
 
-Run headless:
+Square still (the original first pass):
     blender -b --factory-startup -P build_pivot_logo.py -- \
         --save pivot_logo.blend --render renders/pivot_still.png
 
-Or open Blender, go to the Scripting tab, open this file and press Run.
+Vertical Reels reveal (1080 x 1920, 30 fps, 150 frames):
+    blender -b --factory-startup -P build_pivot_logo.py -- \
+        --format reels --animate --save pivot_reveal_reels.blend \
+        --render-anim renders/reels/frames/
 
-Every object is named and parented to PAC_Logo_Root so the scene is ready
-to animate next (star spin, ring draw-on, letter build, camera push).
+Other flags: --samples N, --percent 50 (resolution scale for previews),
+--frame N (frame used by --render), --frames A-B (range for --render-anim).
+
+Or open Blender, go to the Scripting tab, open this file and press Run
+(edit DEFAULTS below to pick the format and animation).
 """
 
 import math
@@ -27,11 +33,20 @@ from mathutils import Vector
 # Settings
 # --------------------------------------------------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
-FONT_PATH = os.path.join(HERE, "fonts", "Marcellus-Regular.ttf")
+# Marcellus with the P and T tops snapped flat (see make_pivot_font.py)
+FONT_PATH = os.path.join(HERE, "fonts", "PivotDisplay-Regular.ttf")
 
-RES_X = 1080
-RES_Y = 1080
-SAMPLES = 160
+DEFAULTS = {"format": "square", "animate": False}
+
+FORMATS = {
+    # name: (width, height, PIVOT width as share of frame width)
+    "square": (1080, 1080, 0.81),
+    "reels": (1080, 1920, 0.80),
+}
+SAMPLES_STILL = 160
+SAMPLES_ANIM = 32
+FPS = 30
+FRAME_END = 150
 
 # Layout is in "cap units": PIVOT cap height = 1.0
 CAP = 1.0
@@ -50,7 +65,7 @@ STAR_HEIGHT = 0.07         # how far the faceted center rises
 STAR_Z = LETTER_DEPTH + 0.03
 
 TAGLINE = "ATHLETIC CONSULTING"
-TAGLINE_CAP = 0.14 
+TAGLINE_CAP = 0.14
 TAGLINE_GAP = 0.28         # PIVOT baseline to top of tagline caps
 TAGLINE_WIDTH_RATIO = 0.98 # tagline width as share of PIVOT width
 
@@ -66,19 +81,30 @@ NAVY_SLATE = "#132347"
 PIVOT_GOLD = "#D4AF37"
 CHAMPAGNE = "#F3E5AB"
 WHITE_LETTER = "#FBFBFA"
+EDGE_GOLD = "#FFCF6E"
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opts = {"save": None, "render": None, "res": None, "samples": None}
+    opts = {"save": None, "render": None, "render-anim": None, "samples": None,
+            "percent": None, "frame": None, "frames": None,
+            "format": DEFAULTS["format"], "animate": DEFAULTS["animate"]}
+    flags = {"animate"}
     i = 0
     while i < len(argv):
         key = argv[i].lstrip("-")
-        if key in opts and i + 1 < len(argv):
+        if key in flags:
+            opts[key] = True
+            i += 1
+        elif key in opts and i + 1 < len(argv):
             opts[key] = argv[i + 1]
             i += 2
         else:
             i += 1
+    if opts["render-anim"]:
+        opts["animate"] = True
+    if opts["format"] not in FORMATS:
+        raise SystemExit(f"--format must be one of {list(FORMATS)}")
     return opts
 
 
@@ -92,10 +118,10 @@ def hex_to_linear(hex_str, alpha=1.0):
 # --------------------------------------------------------------------------
 # Scene reset
 # --------------------------------------------------------------------------
-def reset_scene():
+def reset_scene(fmt):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.name = "PAC_Logo_Still"
+    scene.name = f"PAC_Logo_{fmt}"
     return scene
 
 
@@ -117,8 +143,7 @@ def link(obj, col):
 # --------------------------------------------------------------------------
 # Materials
 # --------------------------------------------------------------------------
-def principled(name, color, metallic=0.0, roughness=0.5, coat=0.0, coat_rough=0.1,
-               emission=None, emission_strength=0.0):
+def principled(name, color, metallic=0.0, roughness=0.5, coat=0.0, coat_rough=0.1):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
@@ -127,23 +152,91 @@ def principled(name, color, metallic=0.0, roughness=0.5, coat=0.0, coat_rough=0.
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Coat Weight"].default_value = coat
     bsdf.inputs["Coat Roughness"].default_value = coat_rough
-    if emission:
-        bsdf.inputs["Emission Color"].default_value = hex_to_linear(emission)
-        bsdf.inputs["Emission Strength"].default_value = emission_strength
     return mat
 
 
 def gold_material(name, roughness=0.18):
-    """Polished gold with a slight warm tint ramp so facets read rich, not brassy."""
+    """Polished gold with a champagne edge tint."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = hex_to_linear("#E3AC36")
     bsdf.inputs["Metallic"].default_value = 1.0
     bsdf.inputs["Roughness"].default_value = roughness
-    # Specular tint on the edge gives the champagne rim seen on the logo
     bsdf.inputs["Specular Tint"].default_value = hex_to_linear("#FFE7A6")
+    return mat
+
+
+def add_reveal_mask(mat, mode, x_range=None, edge_width=0.035, edge_strength=7.0):
+    """Wraps a material so it can be revealed by animating two Value nodes:
+    "Reveal" (0 = hidden, 1 = fully shown) and "Edge_Glow" (gold line on the
+    leading edge, 0 = off). RADIAL draws a ring from 12 o'clock down both
+    sides; LINEAR wipes left to right across x_range (object space)."""
+    nt = mat.node_tree
+    nodes, links = nt.nodes, nt.links
+    out = nodes["Material Output"]
+    bsdf = nodes["Principled BSDF"]
+
+    tc = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(tc.outputs["Object"], sep.inputs[0])
+
+    def math_node(op, a=None, b=None):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        for idx, v in ((0, a), (1, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[idx].default_value = v
+            else:
+                links.new(v, n.inputs[idx])
+        return n
+
+    if mode == "RADIAL":
+        # atan2(x, y): angle from 12 o'clock, -pi..pi. |angle| / pi -> 0..1
+        ang = math_node("ARCTAN2", sep.outputs["X"], sep.outputs["Y"])
+        t = math_node("DIVIDE", math_node("ABSOLUTE", ang.outputs[0]).outputs[0], math.pi)
+    else:
+        rng = nodes.new("ShaderNodeMapRange")
+        rng.inputs["From Min"].default_value = x_range[0]
+        rng.inputs["From Max"].default_value = x_range[1]
+        links.new(sep.outputs["X"], rng.inputs["Value"])
+        t = rng
+
+    reveal = nodes.new("ShaderNodeValue")
+    reveal.name = reveal.label = "Reveal"
+    reveal.outputs[0].default_value = 1.0
+    edge = nodes.new("ShaderNodeValue")
+    edge.name = edge.label = "Edge_Glow"
+    edge.outputs[0].default_value = 0.0
+
+    visible = math_node("LESS_THAN", t.outputs[0], reveal.outputs[0])
+    dist = math_node("SUBTRACT", reveal.outputs[0], t.outputs[0])
+    band = nodes.new("ShaderNodeMapRange")
+    band.inputs["From Min"].default_value = 0.0
+    band.inputs["From Max"].default_value = edge_width
+    band.inputs["To Min"].default_value = 1.0
+    band.inputs["To Max"].default_value = 0.0
+    band.clamp = True
+    links.new(dist.outputs[0], band.inputs["Value"])
+    band_vis = math_node("MULTIPLY", band.outputs["Result"], visible.outputs[0])
+    band_on = math_node("MULTIPLY", band_vis.outputs[0], edge.outputs[0])
+    band_str = math_node("MULTIPLY", band_on.outputs[0], edge_strength)
+
+    transparent = nodes.new("ShaderNodeBsdfTransparent")
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(visible.outputs[0], mix.inputs["Fac"])
+    links.new(transparent.outputs["BSDF"], mix.inputs[1])
+    links.new(bsdf.outputs["BSDF"], mix.inputs[2])
+
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hex_to_linear(EDGE_GOLD)
+    links.new(band_str.outputs[0], em.inputs["Strength"])
+    add = nodes.new("ShaderNodeAddShader")
+    links.new(mix.outputs["Shader"], add.inputs[0])
+    links.new(em.outputs["Emission"], add.inputs[1])
+    links.new(add.outputs["Shader"], out.inputs["Surface"])
     return mat
 
 
@@ -160,7 +253,6 @@ def wall_material():
 
     tex = nodes.new("ShaderNodeTexCoord")
     mapping = nodes.new("ShaderNodeMapping")
-    mapping.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
     links.new(tex.outputs["Object"], mapping.inputs["Vector"])
 
     # Fine brushed grain, matching the subtle texture on the reference
@@ -224,11 +316,12 @@ def make_text(name, body, size, col, mat, extrude, bevel, offset=0.0, spacing=1.
     cu.align_y = "BOTTOM_BASELINE"
     obj = bpy.data.objects.new(name, cu)
     col.objects.link(obj)
-    obj.data.materials.append(mat)
+    if mat:
+        obj.data.materials.append(mat)
     return obj
 
 
-def make_ring(name, col, mat, outer_r, stroke, extrude, bevel, offset):
+def make_ring(name, col, mat, outer_r, stroke, extrude, bevel):
     """A 2D curve with an outer and inner circle: Blender fills it as an annulus,
     so it extrudes and bevels exactly like the letters."""
     cu = bpy.data.curves.new(name, type="CURVE")
@@ -237,9 +330,8 @@ def make_ring(name, col, mat, outer_r, stroke, extrude, bevel, offset):
     cu.extrude = extrude
     cu.bevel_depth = bevel
     cu.bevel_resolution = 4
-    cu.offset = offset
     segs = 256
-    for r, direction in ((outer_r - offset, 1), (outer_r - stroke + offset, -1)):
+    for r, direction in ((outer_r, 1), (outer_r - stroke, -1)):
         sp = cu.splines.new("POLY")
         sp.points.add(segs - 1)
         for i in range(segs):
@@ -285,7 +377,6 @@ def make_compass_star(name, col, mat):
     obj = bpy.data.objects.new(name, me)
     col.objects.link(obj)
     obj.data.materials.append(mat)
-    # A hair of bevel so tips pick up a highlight line
     bev = obj.modifiers.new("Edge_Bevel", "BEVEL")
     bev.width = 0.003
     bev.segments = 2
@@ -307,22 +398,24 @@ def build_logo(scene):
 
     mat_white = principled("MAT_Letter_White", WHITE_LETTER, roughness=0.42,
                            coat=0.25, coat_rough=0.25)
+    mat_ring = principled("MAT_Ring_White", WHITE_LETTER, roughness=0.42,
+                          coat=0.25, coat_rough=0.25)
+    add_reveal_mask(mat_ring, "RADIAL")
     mat_gold = gold_material("MAT_Gold_Polished", roughness=0.16)
     mat_gold_text = gold_material("MAT_Gold_Tagline", roughness=0.28)
 
-    # Measure the font so CAP height is exactly 1.0
-    probe = make_text("_probe", "P", 1.0, logo_col, mat_white, 0, 0)
+    # Measure the font on the I (flat top, flat base) so CAP height is exactly 1.0
+    probe = make_text("_probe", "I", 1.0, logo_col, None, 0, 0)
     mn, mx = eval_bounds(probe)
     font_size = CAP / (mx.y - mn.y)
     bpy.data.objects.remove(probe)
 
-    letters = {}
-    for ch in "PIVT":
-        letters[ch] = make_text(f"Letter_{ch}", ch, font_size, logo_col, mat_white,
-                                LETTER_DEPTH, LETTER_BEVEL, offset=LETTER_WEIGHT)
+    letters = {ch: make_text(f"Letter_{ch}", ch, font_size, logo_col, mat_white,
+                             LETTER_DEPTH, LETTER_BEVEL, offset=LETTER_WEIGHT)
+               for ch in "PIVT"}
 
-    ring = make_ring("O_Ring", logo_col, mat_white, RING_OUTER_R * CAP, RING_STROKE * CAP,
-                     LETTER_DEPTH, LETTER_BEVEL, offset=0.0)
+    ring = make_ring("O_Ring", logo_col, mat_ring, RING_OUTER_R * CAP, RING_STROKE * CAP,
+                     LETTER_DEPTH, LETTER_BEVEL)
 
     # Lay out P I V (O) T left to right using real glyph bounds
     def width_and_lsb(obj):
@@ -374,17 +467,28 @@ def build_logo(scene):
     a, b = eval_bounds(tagline)
     tagline.location.x = -(b.x - a.x) / 2 - a.x
     tagline.location.y = -TAGLINE_GAP - TAGLINE_CAP
-    # Mounted flat on the wall: no ghost shadow, and real parallax when the camera moves
-    tagline.location.z = WALL_Z + 0.014
+    # Mounted just off the wall: no ghost shadow, and real parallax when the camera
+    # moves. Its back face must not sit exactly on the wall: while the tagline is
+    # transparent (before its wipe) a coplanar back face lets rays skip the wall.
+    tagline.location.z = WALL_Z + 0.022
+    # Left-to-right wipe across the tagline's own width (object space)
+    add_reveal_mask(mat_gold_text, "LINEAR", x_range=(a.x - 0.01, b.x + 0.01),
+                    edge_width=0.05, edge_strength=5.0)
 
     for obj in list(letters.values()) + [ring, star, tagline]:
         obj.parent = root
 
-    return root, star, ring, tagline, pivot_width
+    block_top = ring.location.y + STAR_CARDINAL_R
+    block_bottom = tagline.location.y
+    return {"root": root, "star": star, "ring": ring, "tagline": tagline,
+            "letters": letters, "pivot_width": pivot_width,
+            "block_center_y": (block_top + block_bottom) / 2}
 
 
-def build_set(scene, star, pivot_width):
+def build_set(scene, logo, fmt):
     set_col = get_collection("PAC_Set")
+    star = logo["star"]
+    res_x, res_y, width_frac = FORMATS[fmt]
 
     # Wall
     bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, WALL_Z))
@@ -393,20 +497,27 @@ def build_set(scene, star, pivot_width):
     wall.data.materials.append(wall_material())
     link(wall, set_col)
 
-    # Camera: PIVOT spans ~81% of frame width like the reference
     cam_data = bpy.data.cameras.new("CAM_Main")
     cam_data.lens = 85
     cam_data.sensor_width = 36
+    cam_data.sensor_fit = "HORIZONTAL"
     cam = bpy.data.objects.new("CAM_Main", cam_data)
     set_col.objects.link(cam)
-    frame_w = pivot_width / 0.81
+    frame_w = logo["pivot_width"] / width_frac
+    frame_h = frame_w * res_y / res_x
     dist = frame_w * cam_data.lens / cam_data.sensor_width
-    # Reference: cap center sits slightly above frame center, tagline below
-    cam.location = (0.0, 0.30, dist)
+    if fmt == "square":
+        # Matches the reference: caps a touch above center, tagline below
+        cam_y = 0.30
+    else:
+        # Reels: logo block sits 4% above center, clear of the caption and
+        # button overlays at the bottom of the screen
+        cam_y = logo["block_center_y"] - 0.04 * frame_h
+    cam.location = (0.0, cam_y, dist)
     cam.rotation_euler = (0, 0, 0)
     scene.camera = cam
 
-    # Focus target (handy for a shallow-DOF push-in later)
+    # Focus target (for a shallow depth-of-field push-in)
     focus = bpy.data.objects.new("CAM_Focus", None)
     focus.location = (star.location.x, star.location.y, 0.0)
     set_col.objects.link(focus)
@@ -455,10 +566,8 @@ def build_lighting(scene, star):
     wall_only.objects.link(wall)
 
     key_pos = (-4.5, 5.5, 7.5)
-    # Key: soft, from upper left
     key = add_light("LGT_Key", "AREA", key_pos, 1450, "#FFFBF6", size=3.0, target=aim)
     key.light_linking.receiver_collection = logo_col
-    # Fill: low from the right to keep white letter sides readable
     fill = add_light("LGT_Fill", "AREA", (6.0, -2.0, 6.0), 110, "#F0F3FF", size=4.0, target=aim)
     fill.light_linking.receiver_collection = logo_col
     # Wall key: same direction as the key, so the letters drop a soft shadow
@@ -474,8 +583,7 @@ def build_lighting(scene, star):
     pool.light_linking.receiver_collection = wall_only
 
     # Gold glow: an additive glow card behind the star. A warm light on a
-    # navy wall mixes to olive, so the halo is added on top instead, the
-    # same way a motion designer would comp it. Animate its strength to fade it.
+    # navy wall mixes to olive, so the halo is added on top instead.
     bpy.ops.mesh.primitive_plane_add(size=1)
     glow = bpy.context.active_object
     glow.name = "FX_Star_Glow"
@@ -483,13 +591,11 @@ def build_lighting(scene, star):
     glow.location = (star.location.x, star.location.y + 0.08, WALL_Z + 0.03)
     gm = bpy.data.materials.new("MAT_Star_Glow")
     gm.use_nodes = True
-    gm.blend_method = "BLEND"
     nt = gm.node_tree
     nt.nodes.remove(nt.nodes["Principled BSDF"])
     tc = nt.nodes.new("ShaderNodeTexCoord")
     grad = nt.nodes.new("ShaderNodeTexGradient")
     grad.gradient_type = "SPHERICAL"
-    nt.links.new(tc.outputs["Object"], grad.inputs["Vector"])
     # Plane is 1x1 before scale: object coords reach 0.5, so scale x2 for the gradient
     mp = nt.nodes.new("ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (2.0, 2.0, 2.0)
@@ -539,14 +645,13 @@ def build_lighting(scene, star):
     link(spark, light_col)
     spark.parent = star
     spark.location = (0.16, 0.21, STAR_HEIGHT * 0.5)
-    return light_col
+    return {"key": key, "wall_key": wall_key, "pool": pool, "glow": glow, "spark": spark}
 
 
 def build_world(scene):
     """Dark navy for everything the camera and diffuse rays see, plus a studio
     gradient that only reflections see. The gold picks up bright upper-left
-    light on one side of each facet and falls off on the other, which gives
-    the compass star its light/dark split."""
+    light on one side of each facet and falls off on the other."""
     world = bpy.data.worlds.new("WLD_Studio")
     scene.world = world
     world.use_nodes = True
@@ -630,43 +735,185 @@ def build_compositor(scene):
     scene.render.use_compositing = True
 
 
-def configure_render(scene, res_x, res_y, samples):
+# --------------------------------------------------------------------------
+# Animation: 5-second reveal at 30 fps
+# --------------------------------------------------------------------------
+def _fcurves(id_data):
+    from bpy_extras import anim_utils
+    ad = id_data.animation_data
+    cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+    return cb.fcurves
+
+
+def key(owner, prop, frame, value, index=-1, interp="BEZIER", easing="AUTO", back=None):
+    """Set a value, keyframe it, and set the easing of the segment that starts here."""
+    if index >= 0:
+        getattr(owner, prop)[index] = value
+    else:
+        setattr(owner, prop, value)
+    owner.keyframe_insert(prop, index=index, frame=frame)
+    path = owner.path_from_id(prop)
+    for fc in _fcurves(owner.id_data):
+        if fc.data_path == path and (index < 0 or fc.array_index == index):
+            for kp in fc.keyframe_points:
+                if abs(kp.co.x - frame) < 0.01:
+                    kp.interpolation = interp
+                    kp.easing = easing
+                    if back is not None:
+                        kp.back = back
+
+
+def key_vec(owner, prop, frame, vec, **kw):
+    for i, v in enumerate(vec):
+        key(owner, prop, frame, v, index=i, **kw)
+
+
+def build_reveal(scene, logo, lights, cam):
+    """Beat sheet (frames at 30 fps)
+      1-40    Wall lights up from 25%. Star tumbles in at frame center, spinning.
+      36-57   Star settles like a compass needle finding north.
+      58-80   Star glides into the O and drops to logo size.
+      70-92   Ring draws itself from 12 o'clock down both sides, gold edge leading.
+      84-113  Letters push out of the wall, rippling outward from the O.
+      80-114  Gold halo blooms behind the star. Glint flashes at 100-118.
+      104-122 Tagline wipes on left to right.
+      122-150 Hold on the full logo while the camera finishes its push.
+    """
+    star = logo["star"]
+    ring = logo["ring"]
+    tagline = logo["tagline"]
+    letters = logo["letters"]
+
+    # Camera: slow push-in and a small drift for parallax, the whole clip
+    home = cam.location.copy()
+    start = Vector((home.x - 0.10, home.y - 0.10, home.z * 1.14))
+    key_vec(cam, "location", 1, start, interp="SINE", easing="EASE_OUT")
+    key_vec(cam, "location", FRAME_END, home)
+
+    # Wall comes up out of the dark (navy is visible from frame 1)
+    for lt, full in ((lights["pool"], lights["pool"].data.energy),
+                     (lights["wall_key"], lights["wall_key"].data.energy)):
+        key(lt.data, "energy", 1, full * 0.25, interp="SINE", easing="EASE_IN_OUT")
+        key(lt.data, "energy", 40, full)
+
+    # Star: tumble in at center, settle, glide home
+    star_home = star.location.copy()
+    star_start = Vector((0.0, star_home.y, star_home.z + 0.35))
+    key_vec(star, "location", 1, star_start, interp="CONSTANT")
+    key_vec(star, "location", 58, star_start, interp="CUBIC", easing="EASE_IN_OUT")
+    key_vec(star, "location", 80, star_home)
+
+    key_vec(star, "scale", 1, (0, 0, 0), interp="BACK", easing="EASE_OUT", back=1.4)
+    key_vec(star, "scale", 36, (1.45, 1.45, 1.45), interp="CONSTANT")
+    key_vec(star, "scale", 58, (1.45, 1.45, 1.45), interp="CUBIC", easing="EASE_IN_OUT")
+    key_vec(star, "scale", 80, (1.0, 1.0, 1.0))
+
+    # Z spin: 1.5 turns clockwise, then a needle-style settle onto north
+    for frame, rz, interp, easing in ((1, 3 * math.pi, "QUART", "EASE_OUT"),
+                                      (36, 0.30, "SINE", "EASE_IN_OUT"),
+                                      (44, -0.14, "SINE", "EASE_IN_OUT"),
+                                      (51, 0.06, "SINE", "EASE_IN_OUT"),
+                                      (57, 0.0, "CONSTANT", "AUTO")):
+        key(star, "rotation_euler", frame, rz, index=2, interp=interp, easing=easing)
+    # Coin-like tilt on the way in, and a facet-flashing lean during the glide
+    key(star, "rotation_euler", 1, 1.0, index=0, interp="QUART", easing="EASE_OUT")
+    key(star, "rotation_euler", 36, 0.0, index=0, interp="CONSTANT")
+    key(star, "rotation_euler", 58, 0.0, index=1, interp="SINE", easing="EASE_IN_OUT")
+    key(star, "rotation_euler", 69, -0.45, index=1, interp="SINE", easing="EASE_IN_OUT")
+    key(star, "rotation_euler", 82, 0.0, index=1)
+
+    # Ring: radial draw-on with a gold leading edge
+    ring_nodes = ring.active_material.node_tree.nodes
+    reveal, edge = ring_nodes["Reveal"].outputs[0], ring_nodes["Edge_Glow"].outputs[0]
+    key(reveal, "default_value", 1, 0.0, interp="CONSTANT")
+    key(reveal, "default_value", 70, 0.0, interp="CUBIC", easing="EASE_IN_OUT")
+    key(reveal, "default_value", 92, 1.0)
+    key(edge, "default_value", 1, 1.0, interp="CONSTANT")
+    key(edge, "default_value", 90, 1.0, interp="SINE", easing="EASE_OUT")
+    key(edge, "default_value", 100, 0.0)
+
+    # Letters push out of the wall, rippling outward from the O
+    hidden_z = WALL_Z - LETTER_DEPTH - LETTER_BEVEL - LETTER_WEIGHT - 0.03
+    for ch, f0, f1 in (("T", 84, 100), ("V", 87, 103), ("I", 92, 108), ("P", 97, 113)):
+        ob = letters[ch]
+        key(ob, "location", 1, hidden_z, index=2, interp="CONSTANT")
+        key(ob, "location", f0, hidden_z, index=2, interp="BACK", easing="EASE_OUT", back=1.3)
+        key(ob, "location", f1, 0.0, index=2)
+
+    # Halo behind the star blooms, peaks, then settles to the still's level
+    glow_val = lights["glow"].active_material.node_tree.nodes["Glow_Strength"].inputs[1]
+    key(glow_val, "default_value", 1, 0.0, interp="CONSTANT")
+    key(glow_val, "default_value", 80, 0.0, interp="SINE", easing="EASE_IN_OUT")
+    key(glow_val, "default_value", 100, 0.8, interp="SINE", easing="EASE_IN_OUT")
+    key(glow_val, "default_value", 116, GLOW_STRENGTH)
+
+    # Glint
+    spark = lights["spark"]
+    key_vec(spark, "scale", 1, (0, 0, 0), interp="CONSTANT")
+    key_vec(spark, "scale", 100, (0, 0, 0), interp="QUAD", easing="EASE_OUT")
+    key_vec(spark, "scale", 106, (2.4, 2.4, 2.4), interp="SINE", easing="EASE_IN_OUT")
+    key_vec(spark, "scale", 118, (1.0, 1.0, 1.0))
+
+    # Tagline wipe
+    tag_nodes = tagline.active_material.node_tree.nodes
+    t_reveal, t_edge = tag_nodes["Reveal"].outputs[0], tag_nodes["Edge_Glow"].outputs[0]
+    key(t_reveal, "default_value", 1, 0.0, interp="CONSTANT")
+    key(t_reveal, "default_value", 104, 0.0, interp="SINE", easing="EASE_IN_OUT")
+    key(t_reveal, "default_value", 122, 1.0)
+    key(t_edge, "default_value", 1, 1.0, interp="CONSTANT")
+    key(t_edge, "default_value", 121, 1.0, interp="SINE", easing="EASE_OUT")
+    key(t_edge, "default_value", 130, 0.0)
+
+
+def configure_render(scene, fmt, samples, percent, animate):
+    res_x, res_y, _ = FORMATS[fmt]
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.max_bounces = 8
     scene.cycles.glossy_bounces = 6
     scene.render.resolution_x = res_x
     scene.render.resolution_y = res_y
-    scene.render.resolution_percentage = 100
+    scene.render.resolution_percentage = percent
     scene.render.film_transparent = False
     scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_depth = "16"
-    vs = scene.view_settings
+    scene.render.image_settings.color_depth = "8" if animate else "16"
+    if animate:
+        scene.cycles.adaptive_threshold = 0.015
+        scene.render.use_persistent_data = True
+        scene.render.use_motion_blur = True
+        scene.render.motion_blur_shutter = 0.5
     # Standard keeps the navy saturated and lets the letters hit true white,
     # which matches a flat brand logo better than AgX's filmic roll-off.
+    vs = scene.view_settings
     vs.view_transform = "Standard"
     vs.look = "None"
     vs.exposure = 0.0
     scene.frame_start = 1
-    scene.frame_end = 150
-    scene.render.fps = 30
+    scene.frame_end = FRAME_END
+    scene.render.fps = FPS
 
 
 def main():
     opts = parse_args()
-    scene = reset_scene()
-    res = int(opts["res"]) if opts["res"] else RES_X
-    samples = int(opts["samples"]) if opts["samples"] else SAMPLES
+    fmt = opts["format"]
+    animate = bool(opts["animate"])
+    scene = reset_scene(fmt)
+    samples = int(opts["samples"]) if opts["samples"] else (SAMPLES_ANIM if animate else SAMPLES_STILL)
+    percent = int(opts["percent"]) if opts["percent"] else 100
 
-    root, star, ring, tagline, pivot_width = build_logo(scene)
-    build_set(scene, star, pivot_width)
-    build_lighting(scene, star)
+    logo = build_logo(scene)
+    cam = build_set(scene, logo, fmt)
+    lights = build_lighting(scene, logo["star"])
     build_world(scene)
     build_compositor(scene)
-    configure_render(scene, res, res, samples)
+    configure_render(scene, fmt, samples, percent, animate)
+    if animate:
+        build_reveal(scene, logo, lights, cam)
+        scene.frame_set(FRAME_END)
 
     if opts["save"]:
         # Pack the font into the .blend so the file opens anywhere
@@ -677,9 +924,20 @@ def main():
         bpy.ops.wm.save_as_mainfile(filepath=path, relative_remap=True)
         print(f"[PAC] saved {path}")
     if opts["render"]:
+        if opts["frame"]:
+            scene.frame_set(int(opts["frame"]))
         scene.render.filepath = os.path.abspath(opts["render"])
         bpy.ops.render.render(write_still=True)
         print(f"[PAC] rendered {scene.render.filepath}")
+    if opts["render-anim"]:
+        if opts["frames"]:
+            a, b = (int(v) for v in opts["frames"].split("-"))
+            scene.frame_start, scene.frame_end = a, b
+        out_dir = os.path.abspath(opts["render-anim"])
+        os.makedirs(out_dir, exist_ok=True)
+        scene.render.filepath = os.path.join(out_dir, "pac_reveal_####")
+        bpy.ops.render.render(animation=True)
+        print(f"[PAC] rendered frames to {out_dir}")
 
 
 if __name__ == "__main__":
