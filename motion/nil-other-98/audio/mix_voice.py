@@ -1,22 +1,25 @@
-"""Clean Evan's voiceover, place each phrase on its moment, and mix it over the score.
+"""Build Evan's narration from the best retakes, place each phrase on its moment, mix it over the score.
 
     python3 audio/mix_voice.py VOICE_FILE AUDIO_DIR
 
-AUDIO_DIR must hold music.wav and sfx.wav from build_audio.py. Writes voice.wav
-(the cleaned, placed voice), mix_vo.wav (the final mix, -14 LUFS, -1 dBTP) and
-voice_cues.json. Needs numpy, scipy, pedalboard, pyloudnorm, soundfile and
-noisereduce. The voice file is decoded with ffmpeg.
+VOICE_FILE is audio/source/vo-retakes.m4a: three passes of the script, read
+back to back (pass A about 2-39 s, pass B 41-73 s, pass C 74-111 s). AUDIO_DIR
+must hold music.wav and sfx.wav from build_audio.py. Writes voice.wav (the
+cleaned, placed voice), mix_vo.wav (the final mix, -14 LUFS, under -1 dBTP) and
+voice_cues.json. Needs numpy, scipy, pedalboard, pyloudnorm and soundfile. The
+voice file is decoded with ffmpeg.
 
-The take runs 28.7 s against a 34 s cut, so it is not stretched. Each phrase is
-cut in the silence around it and moved to the frame where its picture lands.
-The words and their delivery are untouched.
+Every take of every line was transcribed (Whisper small.en), force-aligned
+(PocketSphinx) and scored on transcription accuracy, level, how much the last
+word trails off, pitch movement and mouth clicks. PICKS lists the winner for
+each line and why. Phrases are cut in the silence around them and moved to the
+frame where their picture lands. Nothing is stretched or pitch-shifted.
 """
 import json
 import os
 import subprocess
 import sys
 
-import noisereduce as nr
 import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
@@ -28,24 +31,38 @@ FPS = 30
 DUR = 1020 / FPS
 N = int(round(DUR * SR))
 
-# (source start, source end, where it lands in the video, line, why it lands there), seconds.
-# Source times come from a forced alignment of the take (Recording 6). Cut starts skip the
-# mouth clicks in the pauses at 7.25, 18.52 and 22.37.
-PHRASES = [
-    (1.48, 3.95, 0.55, "Fewer than 2% of college athletes go pro.", "over the 2% stat"),
-    (4.30, 7.00, 4.30, "NIL handed the other 98% something better.", "right after 98% lands"),
-    (7.29, 9.20, 7.71, "Most treat that money like a trophy.", "'trophy' starts as the coin lands on the pedestal (frame 266)"),
-    (9.30, 11.75, 9.75, "The check clears and it feels like a finish line.", "under 'NIL money feels like a prize', ends as the coin cracks"),
-    (12.25, 14.10, 12.40, "So they spend it like a prize.", "while the shoes, shades and night out fall away"),
-    (15.50, 18.35, 20.43, "Think like a CEO and that money becomes input.", "'input' ends as the coin hits and 'input.' glows (frame 690)"),
-    (18.56, 19.98, 23.46, "Capital to deploy.", "as CAPITAL lights (frame 708)"),
-    (20.04, 21.95, 25.50, "Relationships that outlast the deal.", "right after the RELATIONSHIPS slab lands (frame 764)"),
-    (22.39, 24.05, 27.94, "Your legacy starts on the field.", "'field' starts as the compass lands (frame 868)"),
-    (24.22, 26.75, 29.95, "What you build off of it is what lasts.", "'what lasts' lands as the end card tile pops (frame 944)"),
+# (pieces in the source as (start, end) seconds, where the first piece lands in the video,
+#  line, pass, why this take, why it lands there). Two pieces = a pause shortened.
+PICKS = [
+    ([(41.43, 43.90)], 0.50, "Fewer than 2% of college athletes go pro.", "B",
+     "Clean read with the most lift; pass A trails off 10 dB on 'pro', pass C drops 'college'",
+     "over the 2% stat"),
+    ([(44.40, 47.20)], 4.25, "NIL handed the other 98% something better.", "B",
+     "Clearest 'NIL handed' of the three", "right after 98% lands"),
+    ([(81.14, 82.96)], 7.71, "Most treat that money like a trophy.", "C",
+     "Only take with 'that money', and 'Most' can't be heard as 'You must'",
+     "'trophy' starts as the coin lands on the pedestal (frame 266)"),
+    ([(11.03, 12.92)], 9.63, "They spend it like a prize.", "A",
+     "Only complete take (pass B flubs it, pass C stops at 'they spend it'); starts right on 'they' "
+     "so no tail of 'trophy' leaks in",
+     "under 'NIL money feels like a prize', clear of the crack so the break hits alone"),
+    ([(85.40, 86.66), (86.88, 89.02)], 13.95, "It's fine on its own, but completely wrong if it's the only plan.", "C",
+     "Only clean take with 'completely' (A flubs, B garbles 'on its own'); pause after 'own' "
+     "trimmed from 0.48 to 0.26 s, which also removes a mouth click", "over the empty pedestal"),
+    ([(89.95, 91.60), (91.82, 93.38)], 17.60, "You've got about a 5-year window while the spotlight is brightest.", "C",
+     "Only take with 'about a five-year window'; pause after 'window' trimmed from 0.48 to 0.26 s",
+     "'five' as the 5 settles and 'years' slides in"),
+    ([(61.33, 63.95)], 20.97, "Think like a CEO and that money becomes input.", "B",
+     "Fluent read that fits before CAPITAL; all three takes transcribe clean",
+     "'input' starts as the coin hits and the word 'input.' glows (frame 690)"),
+    ([(64.23, 68.00)], 23.70, "Capital to deploy and relationships that outlast the deal.", "B",
+     "Only take with 'that outlast' (A says 'to outlast', C says 'outlasts'); kept as one piece",
+     "'Capital' as CAPITAL lights, 'relationships' as the RELATIONSHIPS label lands (frame 770)"),
+    ([(68.50, 72.86)], 27.76, "Your legacy starts on the field. What you build off of it is what lasts.", "B",
+     "Most pitch movement of the three, with a beat before 'is what lasts'; kept as one piece",
+     "'field' as the compass lands (frame 868), 'what lasts' as the end card tile pops"),
 ]
-# "the deal" trails off about 12 dB under the rest of the read: lift it (source seconds, dB)
-SPOT_GAIN = [(21.38, 21.88, 9.0)]
-NOISE_CLIP = (0.20, 1.45)  # room tone before the first word
+XFADE = 0.012  # seconds, where a trimmed pause is joined
 
 
 def load(path):
@@ -54,26 +71,14 @@ def load(path):
     return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
 
 
-def clean(x):
-    x = sosfiltfilt(butter(4, 75, "high", fs=SR, output="sos"), x)
-    a, b = (int(t * SR) for t in NOISE_CLIP)
-    x = nr.reduce_noise(y=x, sr=SR, y_noise=x[a:b], stationary=True, prop_decrease=0.75, n_fft=2048)
-    for s, e, db in SPOT_GAIN:
-        g = np.ones(len(x))
-        i0, i1, r = int(s * SR), int(e * SR), int(0.04 * SR)
-        g[i0:i1] = 10 ** (db / 20)
-        g[i0 - r:i0] = np.linspace(1, 10 ** (db / 20), r)
-        g[i1:i1 + r] = np.linspace(10 ** (db / 20), 1, r)
-        x = x * g
-    return x
-
-
 def polish(x):
-    """Phone-memo voice to broadcast-ish voice: less boom, more presence, even level."""
+    """Phone memo to broadcast-ish voice. This take sits close to the mic: less boom, a touch of presence."""
+    x = sosfiltfilt(butter(4, 75, "high", fs=SR, output="sos"), x)
     eq = Pedalboard([
-        PeakFilter(cutoff_frequency_hz=240, gain_db=-2.5, q=1.0),
-        PeakFilter(cutoff_frequency_hz=3400, gain_db=3.0, q=0.9),
-        HighShelfFilter(cutoff_frequency_hz=7500, gain_db=2.0),
+        PeakFilter(cutoff_frequency_hz=120, gain_db=-3.5, q=0.8),
+        PeakFilter(cutoff_frequency_hz=240, gain_db=-1.5, q=1.0),
+        PeakFilter(cutoff_frequency_hz=3400, gain_db=2.0, q=0.9),
+        HighShelfFilter(cutoff_frequency_hz=8000, gain_db=-1.0),
     ])
     comp = Pedalboard([
         Compressor(threshold_db=-22, ratio=3.0, attack_ms=6, release_ms=90),
@@ -84,24 +89,38 @@ def polish(x):
     return y, comp
 
 
+def join(x, pieces):
+    out = None
+    xf = int(XFADE * SR)
+    for s, e in pieces:
+        seg = x[int(s * SR):int(e * SR)].copy()
+        if out is None:
+            out = seg
+        else:
+            ramp = np.linspace(0, 1, xf)
+            out = np.concatenate([out[:-xf], out[-xf:] * (1 - ramp) + seg[:xf] * ramp, seg[xf:]])
+    return out
+
+
 def main():
     voice_path, audio_dir = sys.argv[1], sys.argv[2]
     meter = pyln.Meter(SR, block_size=0.2)
-    x = clean(load(voice_path))
-    x, comp = polish(x)
+    x, comp = polish(load(voice_path))
 
     track = np.zeros(N)
     cues = []
-    for s, e, dst, line, why in PHRASES:
-        seg = x[int(s * SR):int(e * SR)].copy()
+    for pieces, dst, line, take, why_take, why_here in PICKS:
+        seg = join(x, pieces)
         # every phrase to the same loudness before compression
         seg *= 10 ** ((-22 - meter.integrated_loudness(seg)) / 20)
-        fi, fo = int(0.03 * SR), int(0.08 * SR)
+        fi, fo = int(0.015 * SR), int(0.08 * SR)
         seg[:fi] *= np.linspace(0, 1, fi) ** 2
         seg[-fo:] *= np.linspace(1, 0, fo) ** 2
         i0 = int(dst * SR)
+        assert not np.any(track[i0:i0 + len(seg)]), f"overlap at {line}"
         track[i0:i0 + len(seg)] += seg[:N - i0]
-        cues.append({"line": line, "src": [s, e], "at": dst, "frame": round(dst * FPS), "why": why})
+        cues.append({"line": line, "pass": take, "src": pieces, "at": dst, "end": round(dst + len(seg) / SR, 2),
+                     "frame": round(dst * FPS), "why_take": why_take, "why_here": why_here})
     track = comp(track.astype(np.float32)[None, :], SR)[0].astype(np.float64)
     track *= 10 ** ((-17 - meter.integrated_loudness(track)) / 20)
 
