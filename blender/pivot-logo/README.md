@@ -1,6 +1,6 @@
 # PIVOT Athletic Consulting: 3D logo (Blender)
 
-A square still and a 5-second vertical reveal for Instagram Reels. The whole scene is built by one script, so every look or timing change is a number you can tweak and re-run.
+A square still and a 6-second vertical reveal for Instagram Reels. The whole scene is built by one script, so every look or timing change is a number you can tweak and re-run.
 
 ![Render](renders/pivot_still_preview.jpg)
 
@@ -8,7 +8,7 @@ A square still and a 5-second vertical reveal for Instagram Reels. The whole sce
 
 | File | What it is |
 |---|---|
-| `renders/pivot_reveal_reels_1080x1920.mp4` | The Reels reveal: 1080 x 1920, 30 fps, 5 seconds, H.264 |
+| `renders/pivot_reveal_reels_1080x1920.mp4` | The Reels reveal: 1080 x 1920, 30 fps, about 6 seconds (182 frames), H.264 |
 | `renders/pivot_still.png` | Square still, 1080 x 1080, 16-bit PNG |
 | `pivot_reveal_reels.blend` | The animated Reels scene. Open in Blender 5.0 or newer (built in 5.3). |
 | `pivot_logo.blend` | The square still scene |
@@ -30,7 +30,7 @@ Square still (about 90 seconds on 4 CPU cores):
 blender -b --factory-startup -P build_pivot_logo.py -- --save pivot_logo.blend --render renders/pivot_still.png
 ```
 
-Reels scene, then frames (about 40 seconds a frame, 1 hour 45 minutes for all 150), then the MP4:
+Reels scene, then frames (about 50 seconds a frame on 4 CPU cores, a little over 2 hours), then the MP4:
 
 ```bash
 blender -b --factory-startup -P build_pivot_logo.py -- --format reels --animate --save pivot_reveal_reels.blend
@@ -48,7 +48,7 @@ Useful flags for `build_pivot_logo.py`: `--samples N`, `--percent 25` (fast low-
 
 In the Blender app: Scripting tab, open `build_pivot_logo.py`, set `DEFAULTS` at the top, press Run. It wipes the current scene and rebuilds it.
 
-## The reveal (30 fps, 150 frames)
+## The reveal (30 fps, 182 frames)
 
 | Frames | Beat |
 |---|---|
@@ -59,11 +59,14 @@ In the Blender app: Scripting tab, open `build_pivot_logo.py`, set `DEFAULTS` at
 | 84 to 113 | The letters push out of the wall in a ripple from the O: T, V, I, then P. |
 | 80 to 118 | The gold halo blooms behind the star. The glint flashes at frame 106. |
 | 104 to 122 | The tagline wipes on left to right with a gold leading edge. |
-| 122 to 150 | Hold on the full logo while the camera finishes its slow push-in. |
+| 122 to 150 | The camera eases to rest on the full logo. |
+| 150 to 182 | Still hold. The full logo reads for 2 seconds (frames 122 to 182) before the Reel loops. |
 
 The logo sits 4% above center. That keeps it clear of the Reels caption and buttons at the bottom of the screen and the action icons on the right.
 
-To change timing, edit the frame numbers in `build_reveal()` and re-run the build. Every key sets its own easing (`SINE`, `CUBIC`, `QUART`, `BACK` for the overshoot), so the motion keeps its feel when you move it.
+The still hold renders once: `render_frames.sh` finds the last keyframe, renders one frame past it and copies that frame through the end of the clip, since nothing moves and the noise pattern is the same every frame.
+
+To change timing, edit the frame numbers in `build_reveal()` (and `FRAME_END` for the hold length) and re-run the build. Every key sets its own easing (`SINE`, `CUBIC`, `QUART`, `BACK` for the overshoot), so the motion keeps its feel when you move it.
 
 ## Scene map
 

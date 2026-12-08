@@ -3,13 +3,13 @@ PIVOT Athletic Consulting - 3D logo still and reveal (Blender 5.x, Cycles)
 
 Builds the full scene from scratch: extruded PIVOT letters, the O ring,
 the faceted gold compass star, the gold tagline, a navy wall, studio
-lighting, camera, compositor glow and (optionally) the 5-second reveal.
+lighting, camera, compositor glow and (optionally) the 6-second reveal.
 
 Square still (the original first pass):
     blender -b --factory-startup -P build_pivot_logo.py -- \
         --save pivot_logo.blend --render renders/pivot_still.png
 
-Vertical Reels reveal (1080 x 1920, 30 fps, 150 frames):
+Vertical Reels reveal (1080 x 1920, 30 fps, 182 frames):
     blender -b --factory-startup -P build_pivot_logo.py -- \
         --format reels --animate --save pivot_reveal_reels.blend \
         --render-anim renders/reels/frames/
@@ -46,7 +46,8 @@ FORMATS = {
 SAMPLES_STILL = 160
 SAMPLES_ANIM = 32
 FPS = 30
-FRAME_END = 150
+CAMERA_SETTLE = 150       # camera push-in comes to rest here
+FRAME_END = 182           # tagline lands at 122, then a 2-second hold (60 frames)
 
 # Layout is in "cap units": PIVOT cap height = 1.0
 CAP = 1.0
@@ -736,7 +737,7 @@ def build_compositor(scene):
 
 
 # --------------------------------------------------------------------------
-# Animation: 5-second reveal at 30 fps
+# Animation: 6-second reveal at 30 fps
 # --------------------------------------------------------------------------
 def _fcurves(id_data):
     from bpy_extras import anim_utils
@@ -777,18 +778,19 @@ def build_reveal(scene, logo, lights, cam):
       84-113  Letters push out of the wall, rippling outward from the O.
       80-114  Gold halo blooms behind the star. Glint flashes at 100-118.
       104-122 Tagline wipes on left to right.
-      122-150 Hold on the full logo while the camera finishes its push.
+      122-150 Camera eases to rest on the full logo.
+      150-182 Still hold, so the full logo reads for 2 seconds from 122.
     """
     star = logo["star"]
     ring = logo["ring"]
     tagline = logo["tagline"]
     letters = logo["letters"]
 
-    # Camera: slow push-in and a small drift for parallax, the whole clip
+    # Camera: slow push-in and a small drift for parallax, settling at frame 150
     home = cam.location.copy()
     start = Vector((home.x - 0.10, home.y - 0.10, home.z * 1.14))
     key_vec(cam, "location", 1, start, interp="SINE", easing="EASE_OUT")
-    key_vec(cam, "location", FRAME_END, home)
+    key_vec(cam, "location", CAMERA_SETTLE, home)
 
     # Wall comes up out of the dark (navy is visible from frame 1)
     for lt, full in ((lights["pool"], lights["pool"].data.energy),
