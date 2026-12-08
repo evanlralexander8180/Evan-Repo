@@ -73,7 +73,10 @@ RING_STROKE = 0.155
 STAR_CARDINAL_R = 0.72     # N/E/S/W tips
 STAR_DIAGONAL_R = 0.45     # NE/SE/SW/NW tips
 STAR_VALLEY_R = 0.21       # inner notches between arms
-STAR_HEIGHT = 0.07         # how far the faceted center rises
+STAR_HEIGHT = 0.09         # how far the faceted center rises (facets tilt 40 degrees)
+STAR_GOLD = "#E4B868"      # champagne gold: pale highlights, bronze shadows
+STAR_RIDGE_BEVEL = 0.006   # rounded arm ridges that catch the ridge light
+STAR_RIDGE_LIGHT = 250     # watts, the light that only the star ridges catch
 STAR_Z = LETTER_DEPTH + 0.03
 
 TAGLINE = "ATHLETIC CONSULTING"
@@ -176,6 +179,62 @@ def gold_material(name, roughness=0.18):
     bsdf.inputs["Metallic"].default_value = 1.0
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Specular Tint"].default_value = hex_to_linear("#FFE7A6")
+    return mat
+
+
+def star_gold_material(name, roughness=0.2):
+    """Brushed champagne gold for the star. Fine streaks run out along each
+    arm (radial in object space) with matching anisotropic highlights, like
+    satin-finished metal."""
+    mat = gold_material(name, roughness)
+    nt = mat.node_tree
+    n, l = nt.nodes, nt.links
+    bsdf = n["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = hex_to_linear(STAR_GOLD)
+    bsdf.inputs["Specular Tint"].default_value = hex_to_linear("#FFF1D0")
+    bsdf.inputs["Anisotropic"].default_value = 0.35
+    tangent = n.new("ShaderNodeTangent")
+    tangent.direction_type = "RADIAL"
+    tangent.axis = "Z"
+    l.new(tangent.outputs["Tangent"], bsdf.inputs["Tangent"])
+
+    # Polar coordinates: high frequency around the star, low along each arm
+    tc = n.new("ShaderNodeTexCoord")
+    sep = n.new("ShaderNodeSeparateXYZ")
+    l.new(tc.outputs["Object"], sep.inputs[0])
+    ang = n.new("ShaderNodeMath")
+    ang.operation = "ARCTAN2"
+    l.new(sep.outputs["Y"], ang.inputs[0])
+    l.new(sep.outputs["X"], ang.inputs[1])
+    rad = n.new("ShaderNodeVectorMath")
+    rad.operation = "LENGTH"
+    l.new(tc.outputs["Object"], rad.inputs[0])
+    across = n.new("ShaderNodeMath")
+    across.operation = "MULTIPLY"
+    across.inputs[1].default_value = 90.0
+    l.new(ang.outputs[0], across.inputs[0])
+    along = n.new("ShaderNodeMath")
+    along.operation = "MULTIPLY"
+    along.inputs[1].default_value = 3.0
+    l.new(rad.outputs["Value"], along.inputs[0])
+    uv = n.new("ShaderNodeCombineXYZ")
+    l.new(across.outputs[0], uv.inputs["X"])
+    l.new(along.outputs[0], uv.inputs["Y"])
+    noise = n.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 6.0
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.6
+    l.new(uv.outputs[0], noise.inputs["Vector"])
+    rough = n.new("ShaderNodeMapRange")
+    rough.inputs["To Min"].default_value = roughness * 0.75
+    rough.inputs["To Max"].default_value = roughness * 1.35
+    l.new(noise.outputs["Fac"], rough.inputs["Value"])
+    l.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+    bump = n.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.3
+    bump.inputs["Distance"].default_value = 0.002
+    l.new(noise.outputs["Fac"], bump.inputs["Height"])
+    l.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
@@ -381,6 +440,16 @@ def make_compass_star(name, col, mat):
         bm.faces.new((back, a, b))      # back cap so the star is solid
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Bevel only the arm ridges (center to tip) fully and the silhouette a
+    # little. The valleys stay sharp, so each arm reads as a crisp crease.
+    weight = bm.edges.layers.float.new("bevel_weight_edge")
+    tips = {rim[i] for i in range(0, n, 2)}
+    for e in bm.edges:
+        vs = set(e.verts)
+        if apex in vs and vs & tips:
+            e[weight] = 1.0
+        elif apex not in vs and back not in vs:
+            e[weight] = 0.4
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
@@ -390,10 +459,9 @@ def make_compass_star(name, col, mat):
     col.objects.link(obj)
     obj.data.materials.append(mat)
     bev = obj.modifiers.new("Edge_Bevel", "BEVEL")
-    bev.width = 0.003
-    bev.segments = 2
-    bev.limit_method = "ANGLE"
-    bev.angle_limit = math.radians(20)
+    bev.width = STAR_RIDGE_BEVEL
+    bev.segments = 3
+    bev.limit_method = "WEIGHT"
     bev.harden_normals = True
     return obj
 
@@ -413,7 +481,7 @@ def build_logo(scene):
     mat_ring = principled("MAT_Ring_White", WHITE_LETTER, roughness=0.42,
                           coat=0.25, coat_rough=0.25)
     add_reveal_mask(mat_ring, "RADIAL")
-    mat_gold = gold_material("MAT_Gold_Polished", roughness=0.16)
+    mat_gold = star_gold_material("MAT_Gold_Star", roughness=0.2)
     mat_gold_text = gold_material("MAT_Gold_Tagline", roughness=0.28)
 
     # Measure the font on the I (flat top, flat base) so CAP height is exactly 1.0
@@ -594,6 +662,18 @@ def build_lighting(scene, star):
                      spot_size=math.radians(48), blend=1.0)
     pool.light_linking.receiver_collection = wall_only
 
+    # Ridge light: a small soft box just above the camera that only the star
+    # sees. The facets tilt away from it, so only the rounded ridges catch
+    # it, which draws a crisp bright line down the crease of every arm.
+    star_only = bpy.data.collections.new("LL_Star_Only")
+    star_only.objects.link(star)
+    ridge_aim = bpy.data.objects.new("LGT_Ridge_Aim", None)
+    ridge_aim.location = star.location.copy()
+    light_col.objects.link(ridge_aim)
+    ridge = add_light("LGT_Star_Ridge", "AREA", (star.location.x - 0.6, star.location.y + 1.5, 9.0),
+                      STAR_RIDGE_LIGHT, "#FFF6E6", size=1.0, target=ridge_aim)
+    ridge.light_linking.receiver_collection = star_only
+
     # Gold glow: an additive glow card behind the star. A warm light on a
     # navy wall mixes to olive, so the halo is added on top instead.
     bpy.ops.mesh.primitive_plane_add(size=1)
@@ -691,11 +771,13 @@ def build_world(scene):
     cr.elements[0].position = 0.0
     cr.elements[0].color = (0.004, 0.006, 0.012, 1)
     cr.elements[1].position = 1.0
-    cr.elements[1].color = (3.4, 3.1, 2.6, 1)
+    # Kept under about 1.6 so gold highlights stay champagne instead of
+    # clipping to flat yellow, with warm mids for bronze shadow sides
+    cr.elements[1].color = (1.6, 1.45, 1.2, 1)
     mid = cr.elements.new(0.55)
-    mid.color = (0.22, 0.19, 0.15, 1)
+    mid.color = (0.3, 0.2, 0.08, 1)
     hot = cr.elements.new(0.85)
-    hot.color = (1.35, 1.2, 1.0, 1)
+    hot.color = (1.0, 0.88, 0.7, 1)
     remap = nodes.new("ShaderNodeMapRange")
     remap.inputs["From Min"].default_value = -1.0
     remap.inputs["From Max"].default_value = 1.0
