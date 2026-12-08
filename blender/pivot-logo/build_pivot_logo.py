@@ -3,16 +3,22 @@ PIVOT Athletic Consulting - 3D logo still and reveal (Blender 5.x, Cycles)
 
 Builds the full scene from scratch: extruded PIVOT letters, the O ring,
 the faceted gold compass star, the gold tagline, a navy wall, studio
-lighting, camera, compositor glow and (optionally) the 6-second reveal.
+lighting, camera, compositor glow and (optionally) the 5.5-second reveal.
 
 Square still (the original first pass):
     blender -b --factory-startup -P build_pivot_logo.py -- \
         --save pivot_logo.blend --render renders/pivot_still.png
 
-Vertical Reels reveal (1080 x 1920, 30 fps, 182 frames):
+Vertical Reels reveal (1080 x 1920, 30 fps, 164 frames):
     blender -b --factory-startup -P build_pivot_logo.py -- \
         --format reels --animate --save pivot_reveal_reels.blend \
-        --render-anim renders/reels/frames/
+        --timing renders/reels/reveal_timing.json
+    renders/reels/render_frames.sh
+    python3 make_reveal_audio.py
+    renders/reels/encode_mp4.sh
+
+--timing writes the animation curves to JSON so make_reveal_audio.py can
+build the sound from the same motion (ratchet ticks follow the spin).
 
 Other flags: --samples N, --percent 50 (resolution scale for previews),
 --frame N (frame used by --render), --frames A-B (range for --render-anim).
@@ -46,8 +52,13 @@ FORMATS = {
 SAMPLES_STILL = 160
 SAMPLES_ANIM = 32
 FPS = 30
-CAMERA_SETTLE = 150       # camera push-in comes to rest here
-FRAME_END = 182           # tagline lands at 122, then a 2-second hold (60 frames)
+STAR_ARRIVE = 40          # star is in the O at logo size, still turning slowly
+LOCK_FRAME = 46           # star stops dead at north: the lock (1.5 s)
+TAGLINE_DONE = LOCK_FRAME + 58
+CAMERA_SETTLE = TAGLINE_DONE + 24   # camera push-in comes to rest here
+FRAME_END = TAGLINE_DONE + 60       # full logo holds for 2 seconds
+LETTER_STARTS = (("T", 12), ("V", 16), ("I", 20), ("P", 24))  # frames after the lock
+LETTER_PUSH = 22                    # frames each letter takes to push out
 
 # Layout is in "cap units": PIVOT cap height = 1.0
 CAP = 1.0
@@ -88,7 +99,7 @@ EDGE_GOLD = "#FFCF6E"
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"save": None, "render": None, "render-anim": None, "samples": None,
-            "percent": None, "frame": None, "frames": None,
+            "percent": None, "frame": None, "frames": None, "timing": None,
             "format": DEFAULTS["format"], "animate": DEFAULTS["animate"]}
     flags = {"animate"}
     i = 0
@@ -737,7 +748,7 @@ def build_compositor(scene):
 
 
 # --------------------------------------------------------------------------
-# Animation: 6-second reveal at 30 fps
+# Animation: 5.5-second reveal at 30 fps
 # --------------------------------------------------------------------------
 def _fcurves(id_data):
     from bpy_extras import anim_utils
@@ -769,102 +780,178 @@ def key_vec(owner, prop, frame, vec, **kw):
         key(owner, prop, frame, v, index=i, **kw)
 
 
+SPIN_START_SPEED = 30.0   # degrees per frame as the star appears (under 45 keeps it from strobing)
+SPIN_LOCK_SPEED = 4.5     # degrees per frame in the last frame before it stops dead
+
+
+def spin_angles(lock):
+    """Clockwise Z rotation for frames 1..lock. Speed falls off smoothly from
+    SPIN_START_SPEED to SPIN_LOCK_SPEED, and the star stops dead on north at
+    the lock frame instead of easing to a stop."""
+    n = lock - 1
+    speeds = [SPIN_LOCK_SPEED + (SPIN_START_SPEED - SPIN_LOCK_SPEED) * (1 - k / n) ** 2
+              for k in range(n)]
+    remaining = sum(speeds)
+    angles = []
+    for k in range(lock):
+        angles.append(math.radians(remaining))
+        if k < n:
+            remaining -= speeds[k]
+    angles[-1] = 0.0
+    return angles
+
+
 def build_reveal(scene, logo, lights, cam):
-    """Beat sheet (frames at 30 fps)
-      1-40    Wall lights up from 25%. Star tumbles in at frame center, spinning.
-      36-57   Star settles like a compass needle finding north.
-      58-80   Star glides into the O and drops to logo size.
-      70-92   Ring draws itself from 12 o'clock down both sides, gold edge leading.
-      84-113  Letters push out of the wall, rippling outward from the O.
-      80-114  Gold halo blooms behind the star. Glint flashes at 100-118.
-      104-122 Tagline wipes on left to right.
-      122-150 Camera eases to rest on the full logo.
-      150-182 Still hold, so the full logo reads for 2 seconds from 122.
+    """Beat sheet (frames at 30 fps). One continuous move into a hard lock,
+    then everything builds out from the O with no overshoots.
+      1-12    Star appears at frame center, spinning fast and tilted back.
+      8-40    It glides into the O, drops to logo size and lays flat, all
+              while the spin winds down.
+      40-46   In place, still turning slowly.
+      46      LOCK (1.5 s): the star stops dead on north. Halo flash, glint,
+              and a small pop in scale.
+      48-74   Ring draws itself from 12 o'clock down both sides, gold edge leading.
+      58-92   Letters push out of the wall, rippling outward from the O.
+      84-104  Tagline wipes on left to right.
+      104-128 Camera eases to rest on the full logo.
+      128-164 Still hold, so the full logo reads for 2 seconds from 104.
     """
     star = logo["star"]
     ring = logo["ring"]
     tagline = logo["tagline"]
     letters = logo["letters"]
+    L = LOCK_FRAME
 
-    # Camera: slow push-in and a small drift for parallax, settling at frame 150
+    # Camera: slow push-in and a small drift for parallax
     home = cam.location.copy()
     start = Vector((home.x - 0.10, home.y - 0.10, home.z * 1.14))
     key_vec(cam, "location", 1, start, interp="SINE", easing="EASE_OUT")
     key_vec(cam, "location", CAMERA_SETTLE, home)
 
-    # Wall comes up out of the dark (navy is visible from frame 1)
-    for lt, full in ((lights["pool"], lights["pool"].data.energy),
-                     (lights["wall_key"], lights["wall_key"].data.energy)):
+    # Wall comes up out of the dark as the star spins in
+    for lt in (lights["pool"], lights["wall_key"]):
+        full = lt.data.energy
         key(lt.data, "energy", 1, full * 0.25, interp="SINE", easing="EASE_IN_OUT")
-        key(lt.data, "energy", 40, full)
+        key(lt.data, "energy", L, full)
 
-    # Star: tumble in at center, settle, glide home
+    # Star glides from frame center into the O, starting from rest and
+    # arriving at rest, so there is no stop-and-go
     star_home = star.location.copy()
     star_start = Vector((0.0, star_home.y, star_home.z + 0.35))
     key_vec(star, "location", 1, star_start, interp="CONSTANT")
-    key_vec(star, "location", 58, star_start, interp="CUBIC", easing="EASE_IN_OUT")
-    key_vec(star, "location", 80, star_home)
+    key_vec(star, "location", 8, star_start, interp="SINE", easing="EASE_IN_OUT")
+    key_vec(star, "location", STAR_ARRIVE, star_home)
 
-    key_vec(star, "scale", 1, (0, 0, 0), interp="BACK", easing="EASE_OUT", back=1.4)
-    key_vec(star, "scale", 36, (1.45, 1.45, 1.45), interp="CONSTANT")
-    key_vec(star, "scale", 58, (1.45, 1.45, 1.45), interp="CUBIC", easing="EASE_IN_OUT")
-    key_vec(star, "scale", 80, (1.0, 1.0, 1.0))
+    # Scale: grows in, peaks, eases down to logo size. Small pop on the lock.
+    for frame, s, interp, easing in ((1, 0.0, "CUBIC", "EASE_OUT"),
+                                     (12, 1.3, "SINE", "EASE_IN_OUT"),
+                                     (STAR_ARRIVE, 1.0, "LINEAR", "AUTO"),
+                                     (L, 1.0, "QUAD", "EASE_OUT"),
+                                     (L + 3, 1.04, "SINE", "EASE_IN_OUT"),
+                                     (L + 10, 1.0, "LINEAR", "AUTO")):
+        key_vec(star, "scale", frame, (s, s, s), interp=interp, easing=easing)
 
-    # Z spin: 1.5 turns clockwise, then a needle-style settle onto north
-    for frame, rz, interp, easing in ((1, 3 * math.pi, "QUART", "EASE_OUT"),
-                                      (36, 0.30, "SINE", "EASE_IN_OUT"),
-                                      (44, -0.14, "SINE", "EASE_IN_OUT"),
-                                      (51, 0.06, "SINE", "EASE_IN_OUT"),
-                                      (57, 0.0, "CONSTANT", "AUTO")):
-        key(star, "rotation_euler", frame, rz, index=2, interp=interp, easing=easing)
-    # Coin-like tilt on the way in, and a facet-flashing lean during the glide
-    key(star, "rotation_euler", 1, 1.0, index=0, interp="QUART", easing="EASE_OUT")
-    key(star, "rotation_euler", 36, 0.0, index=0, interp="CONSTANT")
-    key(star, "rotation_euler", 58, 0.0, index=1, interp="SINE", easing="EASE_IN_OUT")
-    key(star, "rotation_euler", 69, -0.45, index=1, interp="SINE", easing="EASE_IN_OUT")
-    key(star, "rotation_euler", 82, 0.0, index=1)
+    # Spin: baked one key per frame so the speed curve is exact
+    for frame, rz in enumerate(spin_angles(L), start=1):
+        key(star, "rotation_euler", frame, rz, index=2,
+            interp="CONSTANT" if frame == L else "LINEAR")
+    # Coin-like tilt that lays flat as it arrives
+    key(star, "rotation_euler", 1, 1.0, index=0, interp="CUBIC", easing="EASE_OUT")
+    key(star, "rotation_euler", STAR_ARRIVE, 0.0, index=0, interp="CONSTANT")
 
-    # Ring: radial draw-on with a gold leading edge
+    # Lock accents: halo flash that settles to the still's level, and a glint
+    glow_val = lights["glow"].active_material.node_tree.nodes["Glow_Strength"].inputs[1]
+    key(glow_val, "default_value", 1, 0.0, interp="CONSTANT")
+    key(glow_val, "default_value", L, 0.0, interp="QUAD", easing="EASE_OUT")
+    key(glow_val, "default_value", L + 3, 1.0, interp="SINE", easing="EASE_IN_OUT")
+    key(glow_val, "default_value", L + 26, GLOW_STRENGTH)
+
+    spark = lights["spark"]
+    key_vec(spark, "scale", 1, (0, 0, 0), interp="CONSTANT")
+    key_vec(spark, "scale", L, (0, 0, 0), interp="QUAD", easing="EASE_OUT")
+    key_vec(spark, "scale", L + 3, (2.6, 2.6, 2.6), interp="SINE", easing="EASE_IN_OUT")
+    key_vec(spark, "scale", L + 18, (1.0, 1.0, 1.0))
+
+    # Ring: radial draw-on with a gold leading edge, released by the lock
     ring_nodes = ring.active_material.node_tree.nodes
     reveal, edge = ring_nodes["Reveal"].outputs[0], ring_nodes["Edge_Glow"].outputs[0]
     key(reveal, "default_value", 1, 0.0, interp="CONSTANT")
-    key(reveal, "default_value", 70, 0.0, interp="CUBIC", easing="EASE_IN_OUT")
-    key(reveal, "default_value", 92, 1.0)
+    key(reveal, "default_value", L + 2, 0.0, interp="SINE", easing="EASE_IN_OUT")
+    key(reveal, "default_value", L + 28, 1.0)
     key(edge, "default_value", 1, 1.0, interp="CONSTANT")
-    key(edge, "default_value", 90, 1.0, interp="SINE", easing="EASE_OUT")
-    key(edge, "default_value", 100, 0.0)
+    key(edge, "default_value", L + 26, 1.0, interp="SINE", easing="EASE_OUT")
+    key(edge, "default_value", L + 36, 0.0)
 
-    # Letters push out of the wall, rippling outward from the O
+    # Letters push out of the wall, rippling outward from the O, no overshoot
     hidden_z = WALL_Z - LETTER_DEPTH - LETTER_BEVEL - LETTER_WEIGHT - 0.03
-    for ch, f0, f1 in (("T", 84, 100), ("V", 87, 103), ("I", 92, 108), ("P", 97, 113)):
+    for ch, f0 in LETTER_STARTS:
         ob = letters[ch]
         key(ob, "location", 1, hidden_z, index=2, interp="CONSTANT")
-        key(ob, "location", f0, hidden_z, index=2, interp="BACK", easing="EASE_OUT", back=1.3)
-        key(ob, "location", f1, 0.0, index=2)
-
-    # Halo behind the star blooms, peaks, then settles to the still's level
-    glow_val = lights["glow"].active_material.node_tree.nodes["Glow_Strength"].inputs[1]
-    key(glow_val, "default_value", 1, 0.0, interp="CONSTANT")
-    key(glow_val, "default_value", 80, 0.0, interp="SINE", easing="EASE_IN_OUT")
-    key(glow_val, "default_value", 100, 0.8, interp="SINE", easing="EASE_IN_OUT")
-    key(glow_val, "default_value", 116, GLOW_STRENGTH)
-
-    # Glint
-    spark = lights["spark"]
-    key_vec(spark, "scale", 1, (0, 0, 0), interp="CONSTANT")
-    key_vec(spark, "scale", 100, (0, 0, 0), interp="QUAD", easing="EASE_OUT")
-    key_vec(spark, "scale", 106, (2.4, 2.4, 2.4), interp="SINE", easing="EASE_IN_OUT")
-    key_vec(spark, "scale", 118, (1.0, 1.0, 1.0))
+        key(ob, "location", L + f0, hidden_z, index=2, interp="CUBIC", easing="EASE_OUT")
+        key(ob, "location", L + f0 + LETTER_PUSH, 0.0, index=2)
 
     # Tagline wipe
     tag_nodes = tagline.active_material.node_tree.nodes
     t_reveal, t_edge = tag_nodes["Reveal"].outputs[0], tag_nodes["Edge_Glow"].outputs[0]
     key(t_reveal, "default_value", 1, 0.0, interp="CONSTANT")
-    key(t_reveal, "default_value", 104, 0.0, interp="SINE", easing="EASE_IN_OUT")
-    key(t_reveal, "default_value", 122, 1.0)
+    key(t_reveal, "default_value", TAGLINE_DONE - 20, 0.0, interp="SINE", easing="EASE_IN_OUT")
+    key(t_reveal, "default_value", TAGLINE_DONE, 1.0)
     key(t_edge, "default_value", 1, 1.0, interp="CONSTANT")
-    key(t_edge, "default_value", 121, 1.0, interp="SINE", easing="EASE_OUT")
-    key(t_edge, "default_value", 130, 0.0)
+    key(t_edge, "default_value", TAGLINE_DONE - 1, 1.0, interp="SINE", easing="EASE_OUT")
+    key(t_edge, "default_value", TAGLINE_DONE + 8, 0.0)
+
+
+def export_timing(path, logo, lights, cam, fmt):
+    """Writes the animation curves (sampled every 0.1 frame) and the beat
+    frames to JSON, so the sound design follows the exact motion."""
+    import json
+
+    def curve(owner, prop, index=-1):
+        p = owner.path_from_id(prop)
+        for fc in _fcurves(owner.id_data):
+            if fc.data_path == p and (index < 0 or fc.array_index == index):
+                return fc
+        raise KeyError(p)
+
+    step = 0.1
+    frames = [1 + i * step for i in range(int(round((FRAME_END - 1) / step)) + 1)]
+
+    def sample(owner, prop, index=-1):
+        fc = curve(owner, prop, index)
+        return [round(fc.evaluate(f), 6) for f in frames]
+
+    star = logo["star"]
+    nodes = lambda ob: ob.active_material.node_tree.nodes
+    res_x, _, width_frac = FORMATS[fmt]
+    frame_w = logo["pivot_width"] / width_frac
+    letters = {}
+    for ch, f0 in LETTER_STARTS:
+        mn, mx = eval_bounds(logo["letters"][ch])
+        letters[ch] = {"x": (mn.x + mx.x) / 2, "start": LOCK_FRAME + f0,
+                       "end": LOCK_FRAME + f0 + LETTER_PUSH}
+    data = {
+        "fps": FPS, "frame_end": FRAME_END, "step": step,
+        "frame_w": frame_w,
+        "beats": {"arrive": STAR_ARRIVE, "lock": LOCK_FRAME,
+                  "ring": [LOCK_FRAME + 2, LOCK_FRAME + 28],
+                  "tagline": [TAGLINE_DONE - 20, TAGLINE_DONE],
+                  "camera_settle": CAMERA_SETTLE},
+        "letters": letters,
+        "curves": {
+            "star_rot_z": sample(star, "rotation_euler", 2),
+            "star_scale": sample(star, "scale", 0),
+            "star_x": sample(star, "location", 0),
+            "cam_x": sample(cam, "location", 0),
+            "ring_reveal": sample(nodes(logo["ring"])["Reveal"].outputs[0], "default_value"),
+            "tagline_reveal": sample(nodes(logo["tagline"])["Reveal"].outputs[0], "default_value"),
+            "glow": sample(lights["glow"].active_material.node_tree.nodes["Glow_Strength"].inputs[1],
+                           "default_value"),
+        },
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(data, fh)
+    print(f"[PAC] wrote timing to {path}")
 
 
 def configure_render(scene, fmt, samples, percent, animate):
@@ -916,6 +1003,8 @@ def main():
     if animate:
         build_reveal(scene, logo, lights, cam)
         scene.frame_set(FRAME_END)
+        if opts["timing"]:
+            export_timing(opts["timing"], logo, lights, cam, fmt)
 
     if opts["save"]:
         # Pack the font into the .blend so the file opens anywhere

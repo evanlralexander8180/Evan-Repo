@@ -1,6 +1,6 @@
 # PIVOT Athletic Consulting: 3D logo (Blender)
 
-A square still and a 6-second vertical reveal for Instagram Reels. The whole scene is built by one script, so every look or timing change is a number you can tweak and re-run.
+A square still and a 5.5-second vertical reveal for Instagram Reels, with a sound design built from the same motion. The whole scene is built by one script, so every look or timing change is a number you can tweak and re-run.
 
 ![Render](renders/pivot_still_preview.jpg)
 
@@ -8,14 +8,18 @@ A square still and a 6-second vertical reveal for Instagram Reels. The whole sce
 
 | File | What it is |
 |---|---|
-| `renders/pivot_reveal_reels_1080x1920.mp4` | The Reels reveal: 1080 x 1920, 30 fps, about 6 seconds (182 frames), H.264 |
+| `renders/pivot_reveal_reels_1080x1920.mp4` | The Reels reveal with sound: 1080 x 1920, 30 fps, 5.47 seconds (164 frames), H.264 + AAC |
+| `renders/pivot_reveal_reels_1080x1920_silent.mp4` | Same video with no sound, for cutting under your own music |
+| `renders/reels/pivot_reveal_sfx.wav` | The sound design on its own: 48 kHz, 24-bit stereo, same length as the video |
 | `renders/pivot_still.png` | Square still, 1080 x 1080, 16-bit PNG |
 | `pivot_reveal_reels.blend` | The animated Reels scene. Open in Blender 5.0 or newer (built in 5.3). |
 | `pivot_logo.blend` | The square still scene |
 | `build_pivot_logo.py` | Rebuilds either scene from scratch. Every setting is at the top of the file. |
 | `make_pivot_font.py` | Builds the patched font (see "Font" below) |
+| `make_reveal_audio.py` | Builds the sound design from the animation timing (Python 3 and numpy only) |
+| `renders/reels/reveal_timing.json` | The animation curves the sound is built from, written by the build |
 | `renders/reels/render_frames.sh` | Renders the Reels frames. Safe to re-run: finished frames are skipped. |
-| `renders/reels/encode_mp4.sh` | Turns the frames into the MP4 |
+| `renders/reels/encode_mp4.sh` | Turns the frames into the MP4s and adds the sound |
 | `fonts/PivotDisplay-Regular.ttf` | The font the logo uses: Marcellus with a flat P and T top |
 
 Both .blend files pack the font inside, so they open on any machine.
@@ -30,14 +34,22 @@ Square still (about 90 seconds on 4 CPU cores):
 blender -b --factory-startup -P build_pivot_logo.py -- --save pivot_logo.blend --render renders/pivot_still.png
 ```
 
-Reels scene, then frames (about 50 seconds a frame on 4 CPU cores, a little over 2 hours), then the MP4:
+Reels scene, then frames (about 50 seconds a frame on 4 CPU cores, about 1 hour 50 minutes), then the sound and the MP4:
 
 ```bash
-blender -b --factory-startup -P build_pivot_logo.py -- --format reels --animate --save pivot_reveal_reels.blend
+blender -b --factory-startup -P build_pivot_logo.py -- --format reels --animate --save pivot_reveal_reels.blend --timing renders/reels/reveal_timing.json
+```
+
+```bash
+rm -f renders/reels/frames/*.png
 ```
 
 ```bash
 renders/reels/render_frames.sh
+```
+
+```bash
+python3 make_reveal_audio.py
 ```
 
 ```bash
@@ -48,25 +60,35 @@ Useful flags for `build_pivot_logo.py`: `--samples N`, `--percent 25` (fast low-
 
 In the Blender app: Scripting tab, open `build_pivot_logo.py`, set `DEFAULTS` at the top, press Run. It wipes the current scene and rebuilds it.
 
-## The reveal (30 fps, 182 frames)
+## The reveal (30 fps, 164 frames)
 
-| Frames | Beat |
-|---|---|
-| 1 to 40 | The wall lights up from 25%. The gold star tumbles in at frame center, spinning 1.5 turns and tilting like a coin. |
-| 36 to 57 | The star settles like a compass needle finding north: past it, back, and still. |
-| 58 to 80 | The star glides into the O and shrinks to logo size, leaning so its facets flash. |
-| 70 to 92 | The ring draws itself from 12 o'clock down both sides, led by a gold edge. |
-| 84 to 113 | The letters push out of the wall in a ripple from the O: T, V, I, then P. |
-| 80 to 118 | The gold halo blooms behind the star. The glint flashes at frame 106. |
-| 104 to 122 | The tagline wipes on left to right with a gold leading edge. |
-| 122 to 150 | The camera eases to rest on the full logo. |
-| 150 to 182 | Still hold. The full logo reads for 2 seconds (frames 122 to 182) before the Reel loops. |
+One continuous move into a hard lock, then everything builds out from the O. No overshoots or wobbles.
+
+| Frames | Time | Beat | Sound |
+|---|---|---|---|
+| 1 to 12 | 0.0 s | The star appears at frame center, spinning fast and tilted back like a coin. The wall lights up from 25%. | Air whoosh that pulses as each long arm passes, over a fast freewheel ratchet |
+| 8 to 40 | 0.25 s | It glides into the O, shrinks to logo size and lays flat while the spin winds down. | Whoosh and ratchet slow with the spin: a tick every 30 degrees |
+| 40 to 46 | 1.3 s | In place, still turning slowly. | Last few single ticks |
+| **46** | **1.5 s** | **Lock: the star stops dead on north. Halo flash, glint, a 4% pop in scale.** | **Metal click and clack, a low knock, and a gold E5 bell tone that rings out** |
+| 48 to 74 | 1.57 s | The ring draws itself from 12 o'clock down both sides, led by a gold edge. | Soft shimmer that rises and spreads left and right |
+| 58 to 92 | 1.9 s | The letters push out of the wall in a ripple from the O: T, V, I, then P. | A soft push for each letter, panned to where it sits |
+| 84 to 104 | 2.77 s | The tagline wipes on left to right with a gold leading edge. | Five quiet chime notes that follow the wipe |
+| 104 to 128 | 3.43 s | The camera eases to rest on the full logo. | Bell and a soft E major chord ring out |
+| 128 to 164 | 4.23 s | Still hold. The full logo reads for 2 seconds (frames 104 to 164) before the Reel loops. | Chord fades to silence at the last frame |
+
+The spin is baked as one key per frame so the speed curve is exact: it falls from 30 to 4.5 degrees a frame and then stops dead, which is what makes the lock read as a lock instead of a soft landing. Change `SPIN_START_SPEED`, `SPIN_LOCK_SPEED` and `LOCK_FRAME` at the top of the builder; keep the start speed under 45 or the 8-point star starts to look like it spins backwards.
 
 The logo sits 4% above center. That keeps it clear of the Reels caption and buttons at the bottom of the screen and the action icons on the right.
 
-The still hold renders once: `render_frames.sh` finds the last keyframe, renders one frame past it and copies that frame through the end of the clip, since nothing moves and the noise pattern is the same every frame.
+The still hold renders once: `render_frames.sh` finds the last keyframe, renders one frame past it and copies that frame through the end of the clip, since nothing moves and the noise pattern is the same every frame. The frames folder is not cleared for you (finished frames are skipped), so delete old frames after any timing change.
 
-To change timing, edit the frame numbers in `build_reveal()` (and `FRAME_END` for the hold length) and re-run the build. Every key sets its own easing (`SINE`, `CUBIC`, `QUART`, `BACK` for the overshoot), so the motion keeps its feel when you move it.
+To change timing, edit the beat constants at the top of `build_pivot_logo.py` (`STAR_ARRIVE`, `LOCK_FRAME`, `LETTER_STARTS`, `TAGLINE_DONE`) and re-run the build with `--timing`, then `make_reveal_audio.py`. The sound follows the new timing on its own.
+
+## Sound design
+
+`make_reveal_audio.py` synthesizes every sound from the exported animation curves, so nothing drifts out of sync: the ratchet ticks land on the star's actual 30-degree steps and the lock lands on frame 46 to the sample. Levels for each layer are in `MIX` at the top of the file. It is mastered to about -15 LUFS with peaks under -1 dBFS; Instagram plays Reels at about -14 LUFS.
+
+To put music under it, use the silent MP4 in your editor and lay `pivot_reveal_sfx.wav` on top, or put a music hit at 1.5 s.
 
 ## Scene map
 
@@ -82,7 +104,7 @@ Everything in the logo is parented to `PAC_Logo_Root`. Move or scale that one em
 | `Tagline` | Material `MAT_Gold_Tagline`: `Reveal` and `Edge_Glow` values, same as the ring |
 | `CAM_Main` | 85 mm lens with a push-in. `CAM_Focus` is set up for depth of field if you want it. |
 | `LGT_Key`, `LGT_Fill` | Light only the logo (light linking) |
-| `LGT_Wall_Key`, `LGT_Wall_Pool` | Light only the wall. Their energy ramps up in the first 40 frames. |
+| `LGT_Wall_Key`, `LGT_Wall_Pool` | Light only the wall. Their energy ramps up until the lock. |
 
 ## How the look is made
 
