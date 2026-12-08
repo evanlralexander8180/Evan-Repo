@@ -1,6 +1,6 @@
 # The Other 98%: NIL motion graphic
 
-A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 fps, built to play on mute.
+A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 fps. Built to work on mute, with a synthesized score and sound design for sound-on viewers.
 
 ## Files
 
@@ -8,6 +8,8 @@ A 34-second LinkedIn video for Pivot Athletic Consulting. 1080 x 1350 (4:5), 30 
 |---|---|
 | `linkedin-post.md` | Post copy, passed the PAC ship gate |
 | `onscreen-copy.md` | Every line that appears in the video, passed the PAC ship gate |
+| `narration-script.md` | Timed narration lines (passed the PAC ship gate) and how to record them |
+| `audio/build_audio.py` | Synthesizes the score and sound effects, each cue on its frame |
 | `storyboard/storyboard.html` | The approved storyboard |
 | `blender/build.py` | Builds the whole Blender scene from code |
 | `blender/nil-other-98.blend` | The built scene, fonts packed in |
@@ -26,11 +28,21 @@ blender -b --factory-startup -noaudio --python blender/build.py -- /tmp/nil/nil.
 blender -b /tmp/nil/nil.blend -a
 ```
 
-Frames land in `/tmp/nil/frames/`. Encode them:
+Frames land in `/tmp/nil/frames/`. Build the audio (needs `pip install numpy scipy pedalboard pyloudnorm soundfile`, takes about 15 seconds):
 
 ```bash
-ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 16 -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart export/pac-the-other-98.mp4
+python3 audio/build_audio.py /tmp/nil/audio
 ```
+
+That writes `music.wav`, `sfx.wav`, `mix.wav` (mastered to -16 LUFS) and `cues.json`, the cue sheet. Encode the frames with the mix:
+
+```bash
+ffmpeg -framerate 30 -start_number 0 -i /tmp/nil/frames/f_%04d.png -i /tmp/nil/audio/mix.wav -map 0:v -map 1:a -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 16 -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 256k -ar 48000 -shortest -movflags +faststart export/pac-the-other-98.mp4
+```
+
+## Audio
+
+The score sits in F major and D minor and follows the story: a quiet Dm(add9) under the stat, a lift for "something better", darker under the trap, a bare drone under the empty pedestal, then a pulse that builds through the window and the CEO stack and resolves to Fmaj9 as the compass lands. The pulse runs at 97.3 BPM so the two slab drops land on the beat. The music leaves room in the 1.5 to 4 kHz voice band for narration. Everything is synthesized, so there is nothing to license.
 
 ## Changing copy
 

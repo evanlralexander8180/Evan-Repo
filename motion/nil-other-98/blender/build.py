@@ -1086,12 +1086,32 @@ bevel(o_star, 0.02, 2)
 i_star = mesh_obj("c_inner", prism([((x - 50) * k_, (50 - y) * k_) for x, y in inner], 0.24), MAT["inner"], (0, 0, 0), comp)
 bevel(i_star, 0.012, 2)
 i_star.color = (1, 1, 1, 1)
-c_ring = mesh_obj("c_ring", torus(32 * k_, 3 * k_, 128, 16, "Y"), MAT["metal"], (0, 0, 0), comp, smooth=True)
+
+
+def rose_pts(tip, waist, start):
+    """Four-point star in mark units (0-100, y down): tips every 90 degrees from start, waists between."""
+    out = []
+    for k in range(8):
+        a = math.radians(start + k * 45)
+        r = tip if k % 2 == 0 else waist
+        out.append((50 + r * math.cos(a), 50 - r * math.sin(a)))
+    return out
+
+
+# Intercardinal points: shorter, darker and set behind the cardinal star, tips landing in the ring
+d_star = mesh_obj("c_diag", prism([((x - 50) * k_, (50 - y) * k_) for x, y in rose_pts(31, 7, 45)], 0.10), MAT["metal_dark"], (0, 0, 0), comp)
+bevel(d_star, 0.015, 2)
+di_star = mesh_obj("c_diag_inner", prism([((x - 50) * k_, (50 - y) * k_) for x, y in rose_pts(19.5, 4.4, 45)], 0.13), MAT["inner"], (0, 0, 0), comp)
+bevel(di_star, 0.01, 2)
+DIAG_GLOW = 0.7
+di_star.color = (DIAG_GLOW, 1, 1, 1)
+c_ring =mesh_obj("c_ring", torus(32 * k_, 3 * k_, 128, 16, "Y"), MAT["metal"], (0, 0, 0), comp, smooth=True)
 comp.location = (D.x, 0, 8.0)
 key(comp, "location", [(836, (D.x, 0, 8.0), "CUBIC", "EASE_OUT"), (868, (D.x, 0, comp_z))])
 key(comp, "rotation_euler", [(836, 3 * pi, "CUBIC", "EASE_OUT"), (884, 0.0)], 2)
 key(comp, "location", [(884, comp_z, "SINE", "EASE_IN_OUT"), (902, comp_z + 0.07, "SINE", "EASE_IN_OUT"), (920, comp_z - 0.02)], 2)
 key(i_star, "color", [(866, 1.0, "EXPO", "EASE_OUT"), (872, 2.6), (902, 1.2)], 0)
+key(di_star, "color", [(866, DIAG_GLOW, "EXPO", "EASE_OUT"), (874, 2.6 * DIAG_GLOW), (904, 1.2 * DIAG_GLOW)], 0)
 D_comp = light("D_comp", "POINT", (D.x - 1.5, -3.0, comp_z + 1.0), None, 0, "#FFE7B0", 0.8)
 key(D_comp.data, "energy", [(864, 0.0, "EXPO", "EASE_OUT"), (872, 420.0), (910, 120.0), (930, 0.0)])
 
@@ -1119,6 +1139,7 @@ key(comp, "location", [(928, (D.x, 0, comp_z), "CUBIC", "EASE_IN_OUT"), (960, (D
 key(comp, "rotation_euler", [(928, 0.0, "CUBIC", "EASE_IN_OUT"), (964, -2 * pi)], 2)
 key(comp, "scale", [(928, v3(1.0), "CUBIC", "EASE_IN_OUT"), (960, v3(220 / 300))])
 key(i_star, "color", [(950, 1.2, "SINE", "EASE_IN_OUT"), (968, 1.9), (990, 1.1)], 0)
+key(di_star, "color", [(950, 1.2 * DIAG_GLOW, "SINE", "EASE_IN_OUT"), (970, 1.9 * DIAG_GLOW), (992, 1.1 * DIAG_GLOW)], 0)
 
 E_key = light("E_key", "AREA", (E.x - 7, -6, END_Z + 6), (E.x, 0, END_Z), 380, "#FFEBCB", 4)
 light("E_rim", "AREA", (E.x + 5, 4, END_Z + 3), (E.x, 0, END_Z), 900, "#FFD58A", 3)
