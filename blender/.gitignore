@@ -1,3 +1,4 @@
 *.blend1
 *.blend@
 pivot-logo/renders/reels/frames/
+__pycache__/
