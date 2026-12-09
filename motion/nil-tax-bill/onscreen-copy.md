@@ -64,18 +64,18 @@ PROTECT IT
 
 Save 25 to 30% the day it lands.
 
-TAX ACCOUNT
+TAX ACCOUNT kept separate
 
-KEEP RECEIPTS
+RECEIPTS lower the bill
 
-HIRE A CPA
+A CPA who knows athletes
 
 Keep what you earned.
-
-COMMENT TAX
-
-Get the free NIL tax checklist.
 
 PIVOT ATHLETIC CONSULTING
 
 pivotpac.com
+
+COMMENT TAX
+
+Get the free NIL tax checklist.

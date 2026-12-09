@@ -175,44 +175,45 @@ F[5] = base(eyebrow("STATES COUNT TOO") +
             t(80, 400, "Could be " + gold("four returns."), 80) +
             "".join(ret))
 
-# 06 Protect: a share of the coins drops into the tax account
-stack = "".join(
-    f'<ellipse cx="300" cy="{1030 - i*30}" rx="130" ry="34" fill="#7A5F22"/>'
-    f'<ellipse cx="300" cy="{1022 - i*30}" rx="130" ry="34" fill="url(#g-gold)" stroke="#997715" stroke-width="3"/>'
-    for i in range(7))
-vault = (card(600, 780, 400, 300,
-              '<rect x="720" y="760" width="160" height="22" rx="11" fill="#06101E" stroke="rgba(212,175,55,0.6)" stroke-width="2"/>' +
-              t(800, 950, "TAX", 64, "Doto", 900, GOLD, "middle", 8) +
-              t(800, 1020, "ACCOUNT", 36, "Doto", 900, CHAMP, "middle", 6)) +
-         coin(800, 690, 46) + streak(800, 600, 640) +
-         '<path d="M440 820 C 540 640, 700 600, 760 650" fill="none" stroke="rgba(212,175,55,0.55)" stroke-width="4" stroke-dasharray="8 12"/>')
+# 06 Protect it: the money becomes a stack (same slabs as the 98's CEO stack)
 F[6] = base(eyebrow("PROTECT IT") +
             t(80, 290, "Save 25 to 30%", 104) +
             t(80, 395, gold("the day it lands."), 84) +
-            '<circle cx="800" cy="930" r="250" fill="url(#g-glow)" opacity="0.55"/>' +
-            stack + vault +
-            pill(80, 1170, "KEEP RECEIPTS", 400) + pill(520, 1170, "HIRE A CPA", 330))
+            slab(1090, "TAX ACCOUNT", "kept separate") +
+            slab(930, "RECEIPTS", "lower the bill") +
+            slab(770, "A CPA", "who knows athletes") +
+            coin(150, 640, 52) +
+            '<path d="M150 705 L150 740" stroke="rgba(212,175,55,0.6)" stroke-width="4" stroke-dasharray="6 8"/>')
 
-# 07 Legacy line: the compass lands on the tax account
+# 07 Keep what you earned: the compass lands on the stack (98 station D)
+import math as _m
 rays = "".join(
-    f'<line x1="540" y1="690" x2="{540 + 330*__import__("math").cos(__import__("math").radians(a)):.0f}" '
-    f'y2="{690 + 330*__import__("math").sin(__import__("math").radians(a)):.0f}" stroke="rgba(243,229,171,0.10)" stroke-width="6"/>'
-    for a in range(0, 360, 20))
-F[7] = base(t(80, 260, "Keep what you", 104) +
-            t(80, 375, gold("earned."), 104) +
-            rays + '<circle cx="540" cy="690" r="240" fill="url(#g-glow)"/>' +
-            card(340, 960, 400, 240, t(540, 1100, "TAX", 64, "Doto", 900, GOLD, "middle", 8)) +
-            compass(540, 700, 300))
+    f'<line x1="540" y1="660" x2="{540 + 330*_m.cos(_m.radians(a)):.0f}" y2="{660 + 330*_m.sin(_m.radians(a)):.0f}" '
+    f'stroke="rgba(243,229,171,0.10)" stroke-width="6"/>' for a in range(0, 360, 20))
+F[7] = base(t(80, 230, "Keep what you", 96) +
+            t(80, 340, gold("earned."), 96) +
+            rays + '<circle cx="540" cy="660" r="240" fill="url(#g-glow)"/>' +
+            slab(1160, "", "", lit=False) + slab(1030, "", "", lit=False) + slab(900, "", "") +
+            compass(540, 680, 300))
 
-# 08 End card with the call to action
-F[8] = base('<circle cx="540" cy="420" r="280" fill="url(#g-glow)" opacity="0.6"/>' +
-            '<rect x="410" y="290" width="260" height="260" rx="50" fill="#0B1B38" stroke="rgba(212,175,55,0.4)" stroke-width="3"/>' +
-            compass(540, 420, 190) +
-            t(540, 760, "COMMENT " + gold("TAX"), 112, anchor="middle") +
-            t(540, 850, "Get the free NIL tax checklist.", 46, w=400, fill=SOFT, anchor="middle") +
-            '<line x1="240" y1="950" x2="840" y2="950" stroke="rgba(212,175,55,0.2)" stroke-width="2"/>' +
-            t(540, 1030, "PIVOT ATHLETIC CONSULTING", 42, "Outfit", 700, WHITE, "middle", 6) +
-            t(540, 1100, "pivotpac.com", 40, "JetBrains Mono", 500, GOLD, "middle"))
+# 08 The rise: camera cranes up, the stack drops away, the star spins up into the tile (98 station E)
+F[8] = base('<circle cx="540" cy="560" r="300" fill="url(#g-glow)" opacity="0.35"/>' +
+            '<g opacity="0.55"><rect x="390" y="410" width="300" height="300" rx="56" fill="#0B1B38" stroke="rgba(212,175,55,0.4)" stroke-width="3" transform="translate(540 560) scale(0.6) translate(-540 -560)"/></g>' +
+            '<ellipse cx="540" cy="760" rx="34" ry="96" fill="url(#g-gold)" stroke="#997715" stroke-width="4"/>' +
+            '<ellipse cx="540" cy="760" rx="12" ry="60" fill="#FBF3D5" opacity="0.85"/>' +
+            streak(540, 880, 1040) + streak(500, 900, 1000) + streak(580, 900, 1000) +
+            '<g opacity="0.7">' + slab(1290, "", "", lit=False) + slab(1160, "", "") + '</g>' +
+            "")
+
+# 09 End card: the 98 close, plus the call to action under it
+F[9] = base('<circle cx="540" cy="560" r="300" fill="url(#g-glow)" opacity="0.6"/>' +
+            '<rect x="390" y="410" width="300" height="300" rx="56" fill="#0B1B38" stroke="rgba(212,175,55,0.4)" stroke-width="3"/>' +
+            compass(540, 560, 220) +
+            '<line x1="240" y1="800" x2="840" y2="800" stroke="rgba(212,175,55,0.2)" stroke-width="2"/>' +
+            t(540, 880, "PIVOT ATHLETIC CONSULTING", 42, "Outfit", 700, WHITE, "middle", 6) +
+            t(540, 960, "pivotpac.com", 40, "JetBrains Mono", 500, GOLD, "middle") +
+            t(540, 1110, "COMMENT " + gold("TAX"), 84, anchor="middle") +
+            t(540, 1178, "Get the free NIL tax checklist.", 40, w=400, fill=SOFT, anchor="middle"))
 
 # ---------- scene notes ----------
 # (n, title, time, on screen, motion, blender, voice, sound)
@@ -248,21 +249,27 @@ SCENES = [
      "Your home and school states may want returns too.",
      "A paper flick for each card. Darker chord under the scene."),
     (6, "Protect it", "0:21.5 to 0:26.5",
-     ["PROTECT IT", "Save 25 to 30% the day it lands.", "TAX ACCOUNT", "KEEP RECEIPTS", "HIRE A CPA"],
-     "Two coins lift off the top of a gold stack and arc into the tax account slot. Then the two chips pop in, 0.6 s apart.",
-     "Reuse the hook's coins so the money visibly carries through. The vault is a soft-card box with a lit slot.",
+     ["PROTECT IT", "Save 25 to 30% the day it lands.", "TAX ACCOUNT kept separate", "RECEIPTS lower the bill", "A CPA who knows athletes"],
+     "A gold coin drops in and becomes the base. Three slabs stack on it, one every 1.2 s, each label typing on in Doto. Same move as the 98's CEO stack.",
+     "Reuse the 98's slab builder and timing as is. Only the labels change.",
      "Save twenty-five to thirty percent the day it lands.",
-     "Chord opens up here. Coin clinks as each drops in, two light ticks for the chips."),
-    (7, "Keep what you earned", "0:26.5 to 0:29.5",
+     "Chord opens up. A slab hit on each landing, rising in pitch."),
+    (7, "Keep what you earned", "0:26.5 to 0:29.6",
      ["Keep what you earned."],
-     "The line rises. A beat later the gold compass lowers onto the tax account and light flares out. Camera cranes up.",
-     "Template station D, unchanged except it lands on the vault instead of the 98's stack.",
+     "The line rises. The compass spins down onto the stack, lands, and the light flares out in rays. A soft bob while it holds.",
+     "Template station D, untouched: same drop, same 3-turn spin, same rays and glow as the 98.",
      "Keep what you earned.",
      "Resolve to the home chord as the compass lands. Shimmer on the flare."),
-    (8, "End card", "0:29.5 to 0:34",
-     ["COMMENT TAX", "Get the free NIL tax checklist.", "PIVOT ATHLETIC CONSULTING", "pivotpac.com"],
-     "Compass settles into its navy tile. COMMENT TAX pops at 0:30.2, the checklist line fades up, then the name and site. Holds 2 s.",
-     "Template station E plus two text rows for the call to action.",
+    (8, "The rise", "0:29.6 to 0:30.6",
+     ["(no text)"],
+     "The line leaves. The camera cranes up, the stack drops out of frame and the star spins edge-on as it rises into the navy tile that pops in above it.",
+     "Template station E, untouched: the 98's 1-second rise, full turn and 220/300 scale-down.",
+     "(silence)",
+     "Whoosh up with the crane, a soft tick as the tile pops."),
+    (9, "The close", "0:30.6 to 0:34.5",
+     ["PIVOT ATHLETIC CONSULTING", "pivotpac.com", "COMMENT TAX", "Get the free NIL tax checklist."],
+     "Exactly the 98 close: gold rule draws, the name settles from wide spacing, pivotpac.com rises in. Then COMMENT TAX pops underneath and the checklist line fades up. Holds 1.5 s.",
+     "Station E plus two text rows at y 1110 and 1178. The floating motes are cleared from that area too.",
      "Comment TAX for the free checklist.",
      "Pop on TAX, then the pad rings out. Last 1.5 s has no voice."),
 ]
@@ -339,8 +346,8 @@ footer{{margin-top:36px;font:500 13px 'JetBrains Mono',monospace;color:var(--mut
 </style></head><body>{DEFS}<main>
 <div class="eyebrow">Storyboard · For approval</div>
 <h1>The 1099 <span>Tax Bill</span></h1>
-<p class="lede">A 34-second motion graphic to run with the NIL tax post. One argument: a $40K deal comes with a $7,400 federal bill nobody took out, so protect the money before April finds it. Built in Blender, read on mute, voice laid in by Evan.</p>
-<div class="chips"><span class="chip">1080 × 1350 · 4:5</span><span class="chip">34 s · 30 fps</span><span class="chip">8 scenes</span><span class="chip">Score + effects, your voice</span><span class="chip">Blender 5.3 · Cycles</span><span class="chip">Copy: PAC ship gate passed</span></div>
+<p class="lede">A 34.5-second motion graphic to run with the NIL tax post, built to match The Other 98% shot for shot at the close. One argument: a $40K deal comes with a $7,400 federal bill nobody took out, so protect the money before April finds it. Built in Blender, read on mute, voice laid in by Evan.</p>
+<div class="chips"><span class="chip">1080 × 1350 · 4:5</span><span class="chip">34.5 s · 30 fps</span><span class="chip">9 scenes</span><span class="chip">Ending matches The Other 98%</span><span class="chip">Score + effects, your voice</span><span class="chip">Blender 5.3 · Cycles</span><span class="chip">Copy: PAC ship gate passed</span></div>
 
 <section class="panel"><div class="eyebrow">Your calls</div><h2>Four things to settle before I render</h2><div class="decide">
   <div class="dec"><b>1 · The checklist</b><p>"Comment TAX" promises a free NIL tax checklist. If it doesn't exist yet, the first 50 comments turn into 50 broken promises.</p>
@@ -357,13 +364,13 @@ footer{{margin-top:36px;font:500 13px 'JetBrains Mono',monospace;color:var(--mut
 
 <div class="two">
 <section class="panel"><div class="eyebrow">Production plan</div><h2>After you approve</h2><table>
-<tr><td>01 · Look test</td><td>Four full-size stills (scenes 01, 03, 06, 08) so you can check the look before the full render.</td></tr>
-<tr><td>02 · Full render</td><td>1,020 frames in Cycles at about 6 s a frame: roughly 1 h 45 min.</td></tr>
+<tr><td>01 · Look test</td><td>Four full-size stills (scenes 01, 03, 06, 09) so you can check the look before the full render.</td></tr>
+<tr><td>02 · Full render</td><td>1,035 frames in Cycles at about 6 s a frame: roughly 1 h 45 min.</td></tr>
 <tr><td>03 · Sound</td><td>Synthesized score and effects on the same frames as the hits. Nothing to license.</td></tr>
 <tr><td>04 · Deliver</td><td>MP4 for LinkedIn (score and effects), music and effects WAVs for your voice edit, a thumbnail from the hook (frame 120) and the build files, committed to the repo.</td></tr>
 </table></section>
 <section class="panel"><div class="eyebrow">Risks</div><h2>Where this could go wrong</h2><ul>
-<li>Eight scenes in 34 seconds is dense on mute. Scene 05 is the first cut and saves 4 seconds.</li>
+<li>Nine scenes in 34.5 seconds is dense on mute. Scene 05 is the first cut and saves 4 seconds.</li>
 <li>Copy changes after the render cost about 1.5 hours. Lock the words on this page first.</li>
 <li>Laid in by hand, your voice won't duck the score. Use the music file and pull it down about 10 dB under each line.</li>
 <li>Storyboard frames are flat sketches. Blender adds depth, light and motion blur, so the final will look richer.</li>
