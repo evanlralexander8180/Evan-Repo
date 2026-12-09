@@ -1,0 +1,132 @@
+{
+ "source": "source/vo-retakes.m4a",
+ "frames": 1020,
+ "fps": 30,
+ "picks": [
+  {
+   "pieces": [
+    [
+     41.43,
+     43.9
+    ]
+   ],
+   "at": 0.5,
+   "line": "Fewer than 2% of college athletes go pro.",
+   "take": "B",
+   "why_take": "Clean read with the most lift; pass A trails off 10 dB on 'pro', pass C drops 'college'",
+   "why_here": "over the 2% stat"
+  },
+  {
+   "pieces": [
+    [
+     44.4,
+     47.2
+    ]
+   ],
+   "at": 4.25,
+   "line": "NIL handed the other 98% something better.",
+   "take": "B",
+   "why_take": "Clearest 'NIL handed' of the three",
+   "why_here": "right after 98% lands"
+  },
+  {
+   "pieces": [
+    [
+     81.14,
+     82.96
+    ]
+   ],
+   "at": 7.71,
+   "line": "Most treat that money like a trophy.",
+   "take": "C",
+   "why_take": "Only take with 'that money', and 'Most' can't be heard as 'You must'",
+   "why_here": "'trophy' starts as the coin lands on the pedestal (frame 266)"
+  },
+  {
+   "pieces": [
+    [
+     11.03,
+     12.92
+    ]
+   ],
+   "at": 9.63,
+   "line": "They spend it like a prize.",
+   "take": "A",
+   "why_take": "Only complete take (pass B flubs it, pass C stops at 'they spend it'); starts right on 'they' so no tail of 'trophy' leaks in",
+   "why_here": "under 'NIL money feels like a prize', clear of the crack so the break hits alone"
+  },
+  {
+   "pieces": [
+    [
+     85.4,
+     86.66
+    ],
+    [
+     86.88,
+     89.02
+    ]
+   ],
+   "at": 13.95,
+   "line": "It's fine on its own, but completely wrong if it's the only plan.",
+   "take": "C",
+   "why_take": "Only clean take with 'completely' (A flubs, B garbles 'on its own'); pause after 'own' trimmed from 0.48 to 0.26 s, which also removes a mouth click",
+   "why_here": "over the empty pedestal"
+  },
+  {
+   "pieces": [
+    [
+     89.95,
+     91.6
+    ],
+    [
+     91.82,
+     93.38
+    ]
+   ],
+   "at": 17.6,
+   "line": "You've got about a 5-year window while the spotlight is brightest.",
+   "take": "C",
+   "why_take": "Only take with 'about a five-year window'; pause after 'window' trimmed from 0.48 to 0.26 s",
+   "why_here": "'five' as the 5 settles and 'years' slides in"
+  },
+  {
+   "pieces": [
+    [
+     61.33,
+     63.95
+    ]
+   ],
+   "at": 20.97,
+   "line": "Think like a CEO and that money becomes input.",
+   "take": "B",
+   "why_take": "Fluent read that fits before CAPITAL; all three takes transcribe clean",
+   "why_here": "'input' starts as the coin hits and the word 'input.' glows (frame 690)"
+  },
+  {
+   "pieces": [
+    [
+     64.23,
+     68.0
+    ]
+   ],
+   "at": 23.7,
+   "line": "Capital to deploy and relationships that outlast the deal.",
+   "take": "B",
+   "why_take": "Only take with 'that outlast' (A says 'to outlast', C says 'outlasts'); kept as one piece",
+   "why_here": "'Capital' as CAPITAL lights, 'relationships' as the RELATIONSHIPS label lands (frame 770)"
+  },
+  {
+   "pieces": [
+    [
+     68.5,
+     72.86
+    ]
+   ],
+   "at": 27.76,
+   "line": "Your legacy starts on the field. What you build off of it is what lasts.",
+   "take": "B",
+   "why_take": "Most pitch movement of the three, with a beat before 'is what lasts'; kept as one piece",
+   "why_here": "'field' as the compass lands (frame 868), 'what lasts' as the end card tile pops"
+  }
+ ]
+}
