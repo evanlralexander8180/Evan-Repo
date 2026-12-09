@@ -73,8 +73,8 @@ One continuous move into a hard lock, then everything builds out from the O. No 
 | 8 to 40 | 0.25 s | It glides into the O, shrinks to logo size and lays flat while the spin winds down. | Ticks stop at 0.75 s; low hum while the star slows |
 | 40 to 46 | 1.3 s | In place, still turning slowly. | Hum |
 | **46** | **1.5 s** | **Lock: the star stops dead on north. Halo flash, glint, a 4% pop in scale.** | **The click** |
-| 48 to 74 | 1.57 s | The ring draws itself from 12 o'clock down both sides, led by a gold edge. | Near silence, then the impact at 1.93 s |
-| 58 to 78 | 1.93 s | PIVOT swipes open out of the O: two diagonal blades sweep left and right at once, so the whole word lands together. The left blade travels faster so both sides finish on the same frame. | The impact, then the swell under the word, peaking around 2.8 s |
+| 48 to 59 | 1.57 s | The O splits open: two diagonal blades ease apart from the star and open it evenly. | Near silence, then the impact at 1.93 s |
+| 59 to 77 | 1.93 s | On the impact the same blades leave the O and sweep out through the letters, left and right at once, so the whole word lands together. The left blade has further to go, so it speeds up in the gap before the V and both sides finish on the same frame. | The impact, then the swell under the word, peaking around 2.8 s |
 | 84 to 104 | 2.77 s | The tagline wipes on left to right with a gold leading edge. | Swell starts to decay |
 | 104 to 128 | 3.43 s | The camera eases to rest on the full logo. | Ring-out (stretched from the clip's tail) |
 | 128 to 164 | 4.23 s | Still hold. The full logo reads for 2 seconds (frames 104 to 164) before the Reel loops. | Ring-out fades to silence on the last frame |
@@ -85,7 +85,7 @@ The logo sits 4% above center. That keeps it clear of the Reels caption and butt
 
 The still hold renders once: `render_frames.sh` finds the last keyframe, renders one frame past it and copies that frame through the end of the clip, since nothing moves and the noise pattern is the same every frame. The frames folder is not cleared for you (finished frames are skipped), so delete old frames after any timing change.
 
-To change timing, edit the beat constants at the top of `build_pivot_logo.py` (`STAR_ARRIVE`, `LOCK_FRAME`, `SWIPE_START`, `SWIPE_FRAMES`, `SWIPE_SLANT`, `TAGLINE_DONE`) and re-run the build with `--timing`, then `fit_clip_audio.py`. The click follows `LOCK_FRAME` on its own.
+To change timing, edit the beat constants at the top of `build_pivot_logo.py` (`STAR_ARRIVE`, `LOCK_FRAME`, `SWIPE_START`, `SWIPE_HIT`, `SWIPE_END`, `SWIPE_SLANT`, `TAGLINE_DONE`) and re-run the build with `--timing`, then `fit_clip_audio.py`. The click follows `LOCK_FRAME` on its own.
 
 ## Sound
 
@@ -103,8 +103,8 @@ Everything in the logo is parented to `PAC_Logo_Root`. Move or scale that one em
 
 | Object | What drives it |
 |---|---|
-| `Letter_P`, `Letter_I`, `Letter_V`, `Letter_T` | Live text objects sharing `MAT_Letter_White`: animate its `Reveal` value (0 to 1) for the split swipe and `Edge_Glow` for the blade's gold edge. The swipe is measured from the O's center, so it follows the logo if you move it. The letters wait behind the wall until the swipe starts. |
-| `O_Ring` | Material `MAT_Ring_White`: animate its `Reveal` value (0 to 1) and `Edge_Glow` value |
+| `Letter_P`, `Letter_I`, `Letter_V`, `Letter_T` | Live text objects. They share `MAT_Letter_White` with the O and wait behind the wall until the split starts. |
+| `O_Ring` | Shares `MAT_Letter_White`. Its `Reveal` value (0 to 1) drives the split for the whole word: the O is open at 0.3, P and T land at 1. `Edge_Glow` is the blade's gold edge. The split is measured from the O's center, so it follows the logo if you move it. |
 | `Compass_Star` | Location, scale and rotation. Origin at its center. |
 | `FX_Sparkle` | Child of the star. Its scale times the glint. |
 | `FX_Star_Glow` | Additive halo. Material node `Glow_Strength`. |
