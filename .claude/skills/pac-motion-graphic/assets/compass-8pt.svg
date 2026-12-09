@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="Pivot Athletic Consulting compass mark">
+  <!-- 8-point compass rose: the same geometry the PAC motion graphics render (build.py station D). -->
+  <defs>
+    <linearGradient id="pacGold" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF0BE"/><stop offset="0.5" stop-color="#D4AF37"/><stop offset="1" stop-color="#997715"/>
+    </linearGradient>
+    <linearGradient id="pacGoldDark" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E5C158"/><stop offset="0.5" stop-color="#997715"/><stop offset="1" stop-color="#7A5F22"/>
+    </linearGradient>
+  </defs>
+  <path d="M71.92 28.08 L50.00 43.00 L28.08 28.08 L43.00 50.00 L28.08 71.92 L50.00 57.00 L71.92 71.92 L57.00 50.00 Z" fill="url(#pacGoldDark)"/>
+  <path d="M63.79 36.21 L50.00 45.60 L36.21 36.21 L45.60 50.00 L36.21 63.79 L50.00 54.40 L63.79 63.79 L54.40 50.00 Z" fill="#F3E5AB" opacity="0.7"/>
+  <circle cx="50" cy="50" r="32" stroke="#D4AF37" stroke-width="6" stroke-opacity="0.9"/>
+  <path d="M50 8 L57 43 L92 50 L57 57 L50 92 L43 57 L8 50 L43 43 Z" fill="url(#pacGold)"/>
+  <path d="M50 24 L54 46 L76 50 L54 54 L50 76 L46 54 L24 50 L46 46 Z" fill="#FBF3D5" opacity="0.85"/>
+</svg>

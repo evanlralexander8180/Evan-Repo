@@ -40,13 +40,26 @@ def base(inner):
             '<rect width="1080" height="1350" fill="url(#g-vig)"/>'
             f'{inner}</svg>')
 
-COMPASS = ('<circle cx="50" cy="50" r="32" stroke="#D4AF37" stroke-width="6" stroke-opacity="0.9" fill="none"/>'
+def _rose(tip, waist, start):
+    import math
+    pts = []
+    for k in range(8):
+        ang = math.radians(start + k * 45)
+        r = tip if k % 2 == 0 else waist
+        pts.append(f"{50 + r*math.cos(ang):.2f} {50 - r*math.sin(ang):.2f}")
+    return "M" + " L".join(pts) + " Z"
+
+# 8-point compass rose: the geometry the Blender build renders (station D).
+# Back to front: diagonal star, its light core, ring, cardinal star, its light core.
+COMPASS = (f'<path d="{_rose(31, 7, 45)}" fill="url(#g-compass-dark)"/>'
+           f'<path d="{_rose(19.5, 4.4, 45)}" fill="#F3E5AB" opacity="0.7"/>'
+           '<circle cx="50" cy="50" r="32" stroke="#D4AF37" stroke-width="6" stroke-opacity="0.9" fill="none"/>'
            '<path d="M50 8 L57 43 L92 50 L57 57 L50 92 L43 57 L8 50 L43 43 Z" fill="url(#g-compass)"/>'
            '<path d="M50 24 L54 46 L76 50 L54 54 L50 76 L46 54 L24 50 L46 46 Z" fill="#FBF3D5" opacity="0.85"/>')
 
-def compass(cx, cy, size):
+def compass(cx, cy, size, squash=1.0):
     k = size / 100
-    return f'<g transform="translate({cx-size/2},{cy-size/2}) scale({k})">{COMPASS}</g>'
+    return (f'<g transform="translate({cx},{cy}) scale({k*squash},{k}) translate(-50,-50)">{COMPASS}</g>')
 
 def coin(cx, cy, r, dim=False):
     if dim:
@@ -175,35 +188,53 @@ F[5] = base(eyebrow("STATES COUNT TOO") +
             t(80, 400, "Could be " + gold("four returns."), 80) +
             "".join(ret))
 
-# 06 Protect it: the money becomes a stack (same slabs as the 98's CEO stack)
+# 06 Protect it: the stack splits and the top 30% goes into the tax account
+def vault(cx=540, top=866, w=400, h=250, lit=True):
+    x = cx - w / 2
+    glow = '<rect x="{:.0f}" y="{:.0f}" width="160" height="16" rx="8" fill="#F3E5AB" opacity="0.9"/>'.format(cx - 80, top - 26)
+    return (f'<path d="M{x} {top} L{x+40} {top-34} L{x+w+40} {top-34} L{x+w} {top} Z" fill="#1A2F5A" stroke="rgba(212,175,55,0.55)" stroke-width="2"/>'
+            + (glow if lit else "") +
+            f'<path d="M{x+w} {top} L{x+w+40} {top-34} L{x+w+40} {top+h-34} L{x+w} {top+h} Z" fill="#081429"/>'
+            f'<rect x="{x}" y="{top}" width="{w}" height="{h}" rx="8" fill="url(#g-slab)" stroke="rgba(212,175,55,0.55)" stroke-width="2"/>'
+            + t(cx, top + h / 2 + 4, "TAX", 64, "Doto", 900, GOLD, "middle", 8)
+            + t(cx, top + h / 2 + 58, "ACCOUNT", 32, "Doto", 900, CHAMP, "middle", 6))
+
+def coin_stack(cx, base, n, rx=96, ry=26, gap=26):
+    return "".join(
+        f'<ellipse cx="{cx}" cy="{base - i*gap + 8}" rx="{rx}" ry="{ry}" fill="#7A5F22"/>'
+        f'<ellipse cx="{cx}" cy="{base - i*gap}" rx="{rx}" ry="{ry}" fill="url(#g-gold)" stroke="#997715" stroke-width="3"/>'
+        for i in range(n))
+
+flying = "".join(
+    f'<g transform="translate({x},{y}) rotate({r})"><ellipse rx="70" ry="22" fill="#7A5F22" cy="6"/><ellipse rx="70" ry="22" fill="url(#g-gold)" stroke="#997715" stroke-width="3"/></g>'
+    for x, y, r in [(300, 690, -18), (420, 650, 8), (520, 760, 24)])
 F[6] = base(eyebrow("PROTECT IT") +
             t(80, 290, "Save 25 to 30%", 104) +
             t(80, 395, gold("the day it lands."), 84) +
-            slab(1090, "TAX ACCOUNT", "kept separate") +
-            slab(930, "RECEIPTS", "lower the bill") +
-            slab(770, "A CPA", "who knows athletes") +
-            coin(150, 640, 52) +
-            '<path d="M150 705 L150 740" stroke="rgba(212,175,55,0.6)" stroke-width="4" stroke-dasharray="6 8"/>')
+            '<circle cx="540" cy="900" r="260" fill="url(#g-glow)" opacity="0.45"/>' +
+            coin_stack(190, 1150, 7) +
+            '<line x1="70" y1="975" x2="310" y2="975" stroke="#F3E5AB" stroke-width="3" stroke-dasharray="10 8" opacity="0.8"/>' +
+            '<path d="M190 950 C 230 640, 470 600, 540 830" fill="none" stroke="rgba(212,175,55,0.5)" stroke-width="4" stroke-dasharray="8 12"/>' +
+            vault(top=880, w=380, h=230, cx=640) + flying +
+            pill(220, 1190, "KEEP RECEIPTS", 360) + pill(610, 1190, "HIRE A CPA", 300))
 
-# 07 Keep what you earned: the compass lands on the stack (98 station D)
+# 07 Keep what you earned: the compass lands on the tax account (template station D)
 import math as _m
 rays = "".join(
-    f'<line x1="540" y1="660" x2="{540 + 330*_m.cos(_m.radians(a)):.0f}" y2="{660 + 330*_m.sin(_m.radians(a)):.0f}" '
+    f'<line x1="540" y1="680" x2="{540 + 330*_m.cos(_m.radians(a)):.0f}" y2="{680 + 330*_m.sin(_m.radians(a)):.0f}" '
     f'stroke="rgba(243,229,171,0.10)" stroke-width="6"/>' for a in range(0, 360, 20))
 F[7] = base(t(80, 230, "Keep what you", 96) +
             t(80, 340, gold("earned."), 96) +
-            rays + '<circle cx="540" cy="660" r="240" fill="url(#g-glow)"/>' +
-            slab(1160, "", "", lit=False) + slab(1030, "", "", lit=False) + slab(900, "", "") +
+            rays + '<circle cx="540" cy="680" r="240" fill="url(#g-glow)"/>' +
+            vault(top=866, lit=False) +
             compass(540, 680, 300))
 
-# 08 The rise: camera cranes up, the stack drops away, the star spins up into the tile (98 station E)
+# 08 The rise: camera cranes up, the tax account drops away, the star spins up into the tile (station E)
 F[8] = base('<circle cx="540" cy="560" r="300" fill="url(#g-glow)" opacity="0.35"/>' +
-            '<g opacity="0.55"><rect x="390" y="410" width="300" height="300" rx="56" fill="#0B1B38" stroke="rgba(212,175,55,0.4)" stroke-width="3" transform="translate(540 560) scale(0.6) translate(-540 -560)"/></g>' +
-            '<ellipse cx="540" cy="760" rx="34" ry="96" fill="url(#g-gold)" stroke="#997715" stroke-width="4"/>' +
-            '<ellipse cx="540" cy="760" rx="12" ry="60" fill="#FBF3D5" opacity="0.85"/>' +
-            streak(540, 880, 1040) + streak(500, 900, 1000) + streak(580, 900, 1000) +
-            '<g opacity="0.7">' + slab(1290, "", "", lit=False) + slab(1160, "", "") + '</g>' +
-            "")
+            '<g opacity="0.55"><rect x="450" y="470" width="180" height="180" rx="34" fill="#0B1B38" stroke="rgba(212,175,55,0.4)" stroke-width="3"/></g>' +
+            compass(540, 770, 240, squash=0.3) +
+            streak(540, 900, 1040) + streak(505, 920, 1010) + streak(575, 920, 1010) +
+            '<g opacity="0.7">' + vault(top=1240, lit=False) + '</g>')
 
 # 09 End card: the 98 close, plus the call to action under it
 F[9] = base('<circle cx="540" cy="560" r="300" fill="url(#g-glow)" opacity="0.6"/>' +
@@ -249,20 +280,20 @@ SCENES = [
      "Your home and school states may want returns too.",
      "A paper flick for each card. Darker chord under the scene."),
     (6, "Protect it", "0:21.5 to 0:26.5",
-     ["PROTECT IT", "Save 25 to 30% the day it lands.", "TAX ACCOUNT kept separate", "RECEIPTS lower the bill", "A CPA who knows athletes"],
-     "A gold coin drops in and becomes the base. Three slabs stack on it, one every 1.2 s, each label typing on in Doto. Same move as the 98's CEO stack.",
-     "Reuse the 98's slab builder and timing as is. Only the labels change.",
+     ["PROTECT IT", "Save 25 to 30% the day it lands.", "TAX ACCOUNT", "KEEP RECEIPTS", "HIRE A CPA"],
+     "A stack of the hook's gold coins stands left. A light line scans across it at 30%, the top coins lift off and arc one by one into the tax account's lit slot. Then the two chips pop in, 0.6 s apart.",
+     "New for this piece. The tax account is one block in the same navy and gold-edge material as the 98's slabs, so the landing in 07 reads the same.",
      "Save twenty-five to thirty percent the day it lands.",
-     "Chord opens up. A slab hit on each landing, rising in pitch."),
+     "Chord opens up. A coin clink as each one drops in, two light ticks for the chips."),
     (7, "Keep what you earned", "0:26.5 to 0:29.6",
      ["Keep what you earned."],
-     "The line rises. The compass spins down onto the stack, lands, and the light flares out in rays. A soft bob while it holds.",
-     "Template station D, untouched: same drop, same 3-turn spin, same rays and glow as the 98.",
+     "The coin stack slides off, the camera settles on the tax account. The line rises, then the 8-point compass spins down, lands on it and flares out in rays.",
+     "Template station D, untouched: same drop, 3-turn spin, rays and glow as the 98. The block's top sits where the 98's stack did.",
      "Keep what you earned.",
      "Resolve to the home chord as the compass lands. Shimmer on the flare."),
     (8, "The rise", "0:29.6 to 0:30.6",
      ["(no text)"],
-     "The line leaves. The camera cranes up, the stack drops out of frame and the star spins edge-on as it rises into the navy tile that pops in above it.",
+     "The line leaves. The camera cranes up, the tax account drops out of frame and the star spins edge-on as it rises into the navy tile popping in above it.",
      "Template station E, untouched: the 98's 1-second rise, full turn and 220/300 scale-down.",
      "(silence)",
      "Whoosh up with the crane, a soft tick as the tile pops."),
@@ -295,6 +326,7 @@ DEFS = """<svg width="0" height="0" style="position:absolute" aria-hidden="true"
 <radialGradient id="g-vig" cx="50%" cy="45%" r="75%"><stop offset="55%" stop-color="#06101E" stop-opacity="0"/><stop offset="100%" stop-color="#02060D" stop-opacity="0.85"/></radialGradient>
 <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF1BD"/><stop offset="0.5" stop-color="#D4AF37"/><stop offset="1" stop-color="#AA820A"/></linearGradient>
 <linearGradient id="g-compass" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF0BE"/><stop offset="0.5" stop-color="#D4AF37"/><stop offset="1" stop-color="#997715"/></linearGradient>
+<linearGradient id="g-compass-dark" x1="8" y1="8" x2="92" y2="92" gradientUnits="userSpaceOnUse"><stop stop-color="#E5C158"/><stop offset="0.5" stop-color="#997715"/><stop offset="1" stop-color="#7A5F22"/></linearGradient>
 <radialGradient id="g-glow"><stop offset="0" stop-color="#D4AF37" stop-opacity="0.45"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></radialGradient>
 <linearGradient id="g-slab" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0D1E3D"/><stop offset="1" stop-color="#081429"/></linearGradient>
 </defs></svg>"""
@@ -346,8 +378,8 @@ footer{{margin-top:36px;font:500 13px 'JetBrains Mono',monospace;color:var(--mut
 </style></head><body>{DEFS}<main>
 <div class="eyebrow">Storyboard · For approval</div>
 <h1>The 1099 <span>Tax Bill</span></h1>
-<p class="lede">A 34.5-second motion graphic to run with the NIL tax post, built to match The Other 98% shot for shot at the close. One argument: a $40K deal comes with a $7,400 federal bill nobody took out, so protect the money before April finds it. Built in Blender, read on mute, voice laid in by Evan.</p>
-<div class="chips"><span class="chip">1080 × 1350 · 4:5</span><span class="chip">34.5 s · 30 fps</span><span class="chip">9 scenes</span><span class="chip">Ending matches The Other 98%</span><span class="chip">Score + effects, your voice</span><span class="chip">Blender 5.3 · Cycles</span><span class="chip">Copy: PAC ship gate passed</span></div>
+<p class="lede">A 34.5-second motion graphic to run with the NIL tax post, related to The Other 98% in look and taste, and identical to it at the close. One argument: a $40K deal comes with a $7,400 federal bill nobody took out, so protect the money before April finds it. Built in Blender, read on mute, voice laid in by Evan.</p>
+<div class="chips"><span class="chip">1080 × 1350 · 4:5</span><span class="chip">34.5 s · 30 fps</span><span class="chip">9 scenes</span><span class="chip">Ending identical to The Other 98%</span><span class="chip">8-point compass</span><span class="chip">Score + effects, your voice</span><span class="chip">Blender 5.3 · Cycles</span><span class="chip">Copy: PAC ship gate passed</span></div>
 
 <section class="panel"><div class="eyebrow">Your calls</div><h2>Four things to settle before I render</h2><div class="decide">
   <div class="dec"><b>1 · The checklist</b><p>"Comment TAX" promises a free NIL tax checklist. If it doesn't exist yet, the first 50 comments turn into 50 broken promises.</p>

@@ -13,7 +13,7 @@ Suggested read for Evan's voiceover, timed to the hits. About 70 words for 34.5 
 | 0:08.8 to 0:13.4 | That means both halves of Social Security and Medicare, stacked on income tax. | "stacked" as the top slab drops |
 | 0:13.8 to 0:16.0 | The IRS wants it four times a year. | "four" as the fourth date lights |
 | 0:18.0 to 0:21.0 | Your home and school states may want returns too. | "returns" as the fourth card lands |
-| 0:22.2 to 0:25.0 | Save twenty-five to thirty percent the day it lands. | "lands" as the coin drops in and becomes the base |
+| 0:22.2 to 0:25.0 | Save twenty-five to thirty percent the day it lands. | "lands" as the first coin drops into the tax account |
 | 0:27.0 to 0:28.2 | Keep what you earned. | "earned" as the compass lands (0:27.6) |
 | 0:31.4 to 0:33.0 | Comment TAX for the free checklist. | "TAX" as it pops under pivotpac.com (0:31.5) |
 

@@ -65,6 +65,8 @@ The scaffold copies the Blender template (stat hook, compass, end card, already 
 
 ## Lessons that cost time once (don't pay twice)
 
+- **The compass is always the 8-point rose.** Cardinal star, diagonal star and ring, as `templates/build.py` station D builds it. The pac-brand `compass-mark.svg` is the older 4-point mark: never draw it in a storyboard, end card or still. Use `assets/compass-8pt.svg` (same geometry as the render).
+- **Related, not a carbon copy.** A new piece shares the look (navy, gold, slabs, motes, type, camera moves) but gets its own visual ideas per scene. Only the sign-off is fixed: compass lands, rises into the tile, rule, name, pivotpac.com.
 - **Storyboard before 3D.** Copy changes after the render cost about 1.5 hours of machine time; on the storyboard they cost a minute.
 - **Cycles, not EEVEE**, in the cloud sandbox: with no graphics card EEVEE is about 40 s per frame against Cycles' 6 s.
 - **Test stills, then the full render.** Render 4 full-size frames and look at them yourself before committing 1.5 hours.

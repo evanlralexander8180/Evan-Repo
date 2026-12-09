@@ -64,11 +64,11 @@ PROTECT IT
 
 Save 25 to 30% the day it lands.
 
-TAX ACCOUNT kept separate
+TAX ACCOUNT
 
-RECEIPTS lower the bill
+KEEP RECEIPTS
 
-A CPA who knows athletes
+HIRE A CPA
 
 Keep what you earned.
 
