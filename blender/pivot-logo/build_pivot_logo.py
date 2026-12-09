@@ -57,8 +57,9 @@ LOCK_FRAME = 46           # star stops dead at north: the lock (1.5 s)
 TAGLINE_DONE = LOCK_FRAME + 58
 CAMERA_SETTLE = TAGLINE_DONE + 24   # camera push-in comes to rest here
 FRAME_END = TAGLINE_DONE + 60       # full logo holds for 2 seconds
-LETTER_STARTS = (("T", 12), ("V", 16), ("I", 20), ("P", 24))  # frames after the lock
-LETTER_PUSH = 22                    # frames each letter takes to push out
+SWIPE_START = LOCK_FRAME + 12       # PIVOT swipes open on the clip's second hit (1.93 s)
+SWIPE_FRAMES = 20                   # frames for the swipe to reach P and T
+SWIPE_SLANT = 0.40                  # tan of the blade's lean from vertical (about 22 degrees, "/")
 
 # Layout is in "cap units": PIVOT cap height = 1.0
 CAP = 1.0
@@ -238,17 +239,25 @@ def star_gold_material(name, roughness=0.2):
     return mat
 
 
-def add_reveal_mask(mat, mode, x_range=None, edge_width=0.035, edge_strength=7.0):
+def add_reveal_mask(mat, mode, x_range=None, edge_width=0.035, edge_strength=7.0,
+                    ref_obj=None, slant=0.0, reach=((0.0, 1.0), (0.0, 1.0))):
     """Wraps a material so it can be revealed by animating two Value nodes:
     "Reveal" (0 = hidden, 1 = fully shown) and "Edge_Glow" (gold line on the
     leading edge, 0 = off). RADIAL draws a ring from 12 o'clock down both
-    sides; LINEAR wipes left to right across x_range (object space)."""
+    sides; LINEAR wipes left to right across x_range (object space).
+    SPLIT opens from a slanted line through ref_obj's origin: two parallel
+    diagonal blades sweep out left and right. reach gives each side's
+    (start, end) distance from that line, so the blades start at the
+    nearest letter and both sides finish together. edge_width is in scene
+    units for SPLIT, a share of the sweep otherwise."""
     nt = mat.node_tree
     nodes, links = nt.nodes, nt.links
     out = nodes["Material Output"]
     bsdf = nodes["Principled BSDF"]
 
     tc = nodes.new("ShaderNodeTexCoord")
+    if ref_obj is not None:
+        tc.object = ref_obj
     sep = nodes.new("ShaderNodeSeparateXYZ")
     links.new(tc.outputs["Object"], sep.inputs[0])
 
@@ -268,6 +277,21 @@ def add_reveal_mask(mat, mode, x_range=None, edge_width=0.035, edge_strength=7.0
         # atan2(x, y): angle from 12 o'clock, -pi..pi. |angle| / pi -> 0..1
         ang = math_node("ARCTAN2", sep.outputs["X"], sep.outputs["Y"])
         t = math_node("DIVIDE", math_node("ABSOLUTE", ang.outputs[0]).outputs[0], math.pi)
+    elif mode == "SPLIT":
+        # s: signed distance across the blade (x minus its lean); t: 0 at the
+        # center line, 1 at the far end of each side
+        s_ = math_node("SUBTRACT", sep.outputs["X"],
+                       math_node("MULTIPLY", sep.outputs["Y"], slant).outputs[0])
+        (l0, l1), (r0, r1) = reach
+        t_left = math_node("SUBTRACT", math_node("DIVIDE", s_.outputs[0], -(l1 - l0)).outputs[0],
+                           l0 / (l1 - l0))
+        t_right = math_node("SUBTRACT", math_node("DIVIDE", s_.outputs[0], r1 - r0).outputs[0],
+                            r0 / (r1 - r0))
+        t = math_node("MAXIMUM", t_left.outputs[0], t_right.outputs[0])
+        # Scene-unit width per side, so both blades carry the same edge line
+        on_left = math_node("LESS_THAN", s_.outputs[0], 0.0)
+        side_reach = math_node("ADD", math_node("MULTIPLY", on_left.outputs[0],
+                                                (l1 - l0) - (r1 - r0)).outputs[0], r1 - r0)
     else:
         rng = nodes.new("ShaderNodeMapRange")
         rng.inputs["From Min"].default_value = x_range[0]
@@ -284,6 +308,8 @@ def add_reveal_mask(mat, mode, x_range=None, edge_width=0.035, edge_strength=7.0
 
     visible = math_node("LESS_THAN", t.outputs[0], reveal.outputs[0])
     dist = math_node("SUBTRACT", reveal.outputs[0], t.outputs[0])
+    if mode == "SPLIT":
+        dist = math_node("MULTIPLY", dist.outputs[0], side_reach.outputs[0])
     band = nodes.new("ShaderNodeMapRange")
     band.inputs["From Min"].default_value = 0.0
     band.inputs["From Max"].default_value = edge_width
@@ -524,6 +550,27 @@ def build_logo(scene):
         cursor += widths[i] + (gaps[i] if i < len(gaps) else 0)
 
     pivot_width = total
+
+    # P I V and T open out of the O as one diagonal split, measured from the
+    # ring's center on the real geometry: each blade starts just short of
+    # its nearest letter and ends just past its far corner.
+    o = ring.location
+    dist = {"L": [], "R": []}
+    dg = bpy.context.evaluated_depsgraph_get()
+    bpy.context.view_layer.update()
+    for ch, obj in letters.items():
+        ev = obj.evaluated_get(dg)
+        mesh = ev.to_mesh()
+        for v in mesh.vertices:
+            p = obj.matrix_world @ v.co
+            s_ = (p.x - o.x) - SWIPE_SLANT * (p.y - o.y)
+            dist["R" if ch == "T" else "L"].append(s_ if ch == "T" else -s_)
+        ev.to_mesh_clear()
+    reach = tuple((min(d) - 0.02, max(d) + 0.04) for d in (dist["L"], dist["R"]))
+    print(f"[PAC] swipe reach left {reach[0][0]:.3f}-{reach[0][1]:.3f}, "
+          f"right {reach[1][0]:.3f}-{reach[1][1]:.3f}")
+    add_reveal_mask(mat_white, "SPLIT", ref_obj=ring, slant=SWIPE_SLANT,
+                    reach=reach, edge_width=0.09, edge_strength=4.0)
 
     # Compass star sits on the ring, slightly proud of the letters
     star = make_compass_star("Compass_Star", logo_col, mat_gold)
@@ -893,7 +940,8 @@ def build_reveal(scene, logo, lights, cam):
       46      LOCK (1.5 s): the star stops dead on north. Halo flash, glint,
               and a small pop in scale.
       48-74   Ring draws itself from 12 o'clock down both sides, gold edge leading.
-      58-92   Letters push out of the wall, rippling outward from the O.
+      58-78   On the second hit, PIVOT swipes open out of the O: two diagonal
+              blades sweep left and right and the word lands all at once.
       84-104  Tagline wipes on left to right.
       104-128 Camera eases to rest on the full logo.
       128-164 Still hold, so the full logo reads for 2 seconds from 104.
@@ -964,13 +1012,20 @@ def build_reveal(scene, logo, lights, cam):
     key(edge, "default_value", L + 26, 1.0, interp="SINE", easing="EASE_OUT")
     key(edge, "default_value", L + 36, 0.0)
 
-    # Letters push out of the wall, rippling outward from the O, no overshoot
+    # PIVOT: one diagonal split out of the O. The letters wait behind the
+    # wall until the swipe starts, so nothing about the earlier frames changes.
     hidden_z = WALL_Z - LETTER_DEPTH - LETTER_BEVEL - LETTER_WEIGHT - 0.03
-    for ch, f0 in LETTER_STARTS:
-        ob = letters[ch]
+    for ob in letters.values():
         key(ob, "location", 1, hidden_z, index=2, interp="CONSTANT")
-        key(ob, "location", L + f0, hidden_z, index=2, interp="CUBIC", easing="EASE_OUT")
-        key(ob, "location", L + f0 + LETTER_PUSH, 0.0, index=2)
+        key(ob, "location", SWIPE_START, 0.0, index=2, interp="CONSTANT")
+    l_nodes = letters["P"].active_material.node_tree.nodes
+    l_reveal, l_edge = l_nodes["Reveal"].outputs[0], l_nodes["Edge_Glow"].outputs[0]
+    key(l_reveal, "default_value", 1, 0.0, interp="CONSTANT")
+    key(l_reveal, "default_value", SWIPE_START, 0.0, interp="CUBIC", easing="EASE_OUT")
+    key(l_reveal, "default_value", SWIPE_START + SWIPE_FRAMES, 1.0)
+    key(l_edge, "default_value", 1, 1.0, interp="CONSTANT")
+    key(l_edge, "default_value", SWIPE_START + SWIPE_FRAMES - 4, 1.0, interp="SINE", easing="EASE_OUT")
+    key(l_edge, "default_value", SWIPE_START + SWIPE_FRAMES + 8, 0.0)
 
     # Tagline wipe
     tag_nodes = tagline.active_material.node_tree.nodes
@@ -1007,15 +1062,16 @@ def export_timing(path, logo, lights, cam, fmt):
     res_x, _, width_frac = FORMATS[fmt]
     frame_w = logo["pivot_width"] / width_frac
     letters = {}
-    for ch, f0 in LETTER_STARTS:
-        mn, mx = eval_bounds(logo["letters"][ch])
-        letters[ch] = {"x": (mn.x + mx.x) / 2, "start": LOCK_FRAME + f0,
-                       "end": LOCK_FRAME + f0 + LETTER_PUSH}
+    for ch, ob in logo["letters"].items():
+        mn, mx = eval_bounds(ob)
+        letters[ch] = {"x": (mn.x + mx.x) / 2, "start": SWIPE_START,
+                       "end": SWIPE_START + SWIPE_FRAMES}
     data = {
         "fps": FPS, "frame_end": FRAME_END, "step": step,
         "frame_w": frame_w,
         "beats": {"arrive": STAR_ARRIVE, "lock": LOCK_FRAME,
                   "ring": [LOCK_FRAME + 2, LOCK_FRAME + 28],
+                  "swipe": [SWIPE_START, SWIPE_START + SWIPE_FRAMES],
                   "tagline": [TAGLINE_DONE - 20, TAGLINE_DONE],
                   "camera_settle": CAMERA_SETTLE},
         "letters": letters,
@@ -1026,6 +1082,7 @@ def export_timing(path, logo, lights, cam, fmt):
             "cam_x": sample(cam, "location", 0),
             "ring_reveal": sample(nodes(logo["ring"])["Reveal"].outputs[0], "default_value"),
             "tagline_reveal": sample(nodes(logo["tagline"])["Reveal"].outputs[0], "default_value"),
+            "swipe_reveal": sample(nodes(logo["letters"]["P"])["Reveal"].outputs[0], "default_value"),
             "glow": sample(lights["glow"].active_material.node_tree.nodes["Glow_Strength"].inputs[1],
                            "default_value"),
         },
