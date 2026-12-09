@@ -18,3 +18,22 @@ Suggested read for Evan's voiceover, timed to the hits. About 70 words for 34.5 
 | 0:31.4 to 0:33.0 | Comment TAX for the free checklist. | "TAX" as it pops under pivotpac.com (0:31.5) |
 
 Leave 0:00 to 0:00.5 and the last 1.5 seconds without voice. The rise from 0:29.6 to 0:30.6 is silent on purpose: let the star carry it.
+
+## Hit times as rendered
+
+Measured from `blender/build.py` (TIMELINE block). Every hit sits inside its window.
+
+| Hit | Frame | Time |
+|---|---|---|
+| $7,400 slams in | 48 | 0:01.6 |
+| "$0" pulses, "business." lands | 206 | 0:06.9 |
+| SELF-EMPLOYMENT slab drops | 352 | 0:11.7 |
+| Jan 15 lights gold | 474 | 0:15.8 |
+| Fourth return card lands | 620 | 0:20.7 |
+| First coin drops into the tax account | 714 | 0:23.8 |
+| Compass lands | 827 | 0:27.6 |
+| COMMENT TAX pops | 945 | 0:31.5 |
+
+## Laying the voice in
+
+Use `export/pac-1099-tax-bill-bed-for-vo.wav` as the bed: it is the same mix with the music 8 dB lower, so the voice sits on top without ducking. Or start from the separate music and effects stems (`-music.wav`, `-sfx.wav`, both at the gain they have in the mix). The music is already cut out of the 1.5 to 4 kHz voice band. Master the finished cut to -14 LUFS with true peak at or under -1 dBTP.

@@ -39,20 +39,37 @@ PX = 1 / 108
 # ================================================================== TIMELINE
 # Every frame number below is set here or measured from these, so re-timing a scene
 # is one edit. Keep this table in step with the storyboard and with audio/build_audio.py.
-T_HOOK_OUT = 110      # hook text starts leaving
-T_MOVE_1 = 126        # camera A -> D starts (30-frame move)
-T_LEGACY = 160        # compass starts dropping; it lands at T_LEGACY + 32
-F_END = T_LEGACY + 183  # end card holds about 1.5 s after pivotpac.com lands
+# Scene windows: 01 hook 0-135, 02 the 1099 135-255, 03 the stack 255-405,
+# 04 four deadlines 405-525, 05 states 525-645, 06 protect 645-795, 07 legacy from 795.
+T_STAT = 48           # $7,400 slams in
+T_DROP = 52           # first of 7 coins drops (one every 4 frames)
+T_CRACK = 84          # 8th coin cracks; its 43% falls at T_CRACK + 6
+T_HOOK_OUT = 122      # hook text starts leaving (frame 120 is the thumbnail)
+T_MOVE_1 = 122        # camera A -> B
+T_ZERO = 206          # "$0" pulses as "business." lands
+T_MOVE_2A = 242       # camera B -> C
+T_SLAB_1 = 302        # INCOME TAX slab sets down
+T_SLAB_2 = 352        # SELF-EMPLOYMENT slab drops on top (biggest hit)
+T_MOVE_3 = 392        # camera C -> G
+T_TILE = 432          # first calendar tile flips up (then every 12 frames)
+T_JAN = 474           # Jan 15 lights gold
+T_NEXT = 490          # NEXT pill lands on Jan 15
+T_MOVE_4 = 512        # camera G -> H
+T_CARD = 560          # first return card leaves the deck (then every 15 frames, lands +15)
+T_MOVE_5 = 632        # camera H -> P
+T_SCAN = 676          # light line scans the coin stack at 30%
+T_COIN = 692          # first coin lifts off (then every 12 frames, into the slot +22)
+T_PILL = 748          # KEEP RECEIPTS pops; HIRE A CPA at T_PILL + 18
+T_PROTECT_OUT = 781   # protect scene leaves
+T_MOVE_6 = 784        # camera P -> D settle (28 frames)
+T_LEGACY = 795        # compass starts dropping; it lands at T_LEGACY + 32
+T_CTA = T_LEGACY + 150  # COMMENT TAX pops (frame 945)
+F_END = T_LEGACY + 240  # 1035: end card holds 1.5 s after the call to action
 
 # On-screen copy (passed the PAC ship gate). Storyboard pixels: 1080 x 1350, origin top-left.
-HOOK_EYEBROW = "NCAA FOOTBALL"
-HOOK_LINE_1 = "Fewer than"
-HOOK_STAT = "2%"
-HOOK_LINE_3 = "get drafted."
-HOOK_SOURCE = "Source: NCAA, 2025 NFL draft estimate"
-LEGACY_1 = "Legacy is what you"
-LEGACY_2 = "build off the field."
-LEGACY_GOLD = ("off", "the", "field.")
+LEGACY_1 = "Keep what you"
+LEGACY_2 = "earned."
+LEGACY_GOLD = ("earned.",)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -527,7 +544,7 @@ def aim(ob, target):
 
 # ------------------------------------------------------------------ text
 FONTS = {k: bpy.data.fonts.load(os.path.join(FONTDIR, f)) for k, f in {
-    "o400": "outfit-400.ttf", "o600": "outfit-600.ttf", "o700": "outfit-700.ttf", "o900": "outfit-900.ttf",
+    "o400": "outfit-400.ttf", "o600": "outfit-600.ttf", "o700": "outfit-700.ttf", "o800": "outfit-800.ttf", "o900": "outfit-900.ttf",
     "doto": "doto-900.ttf", "mono": "jetbrains-mono-500.ttf"}.items()}
 
 
@@ -696,7 +713,8 @@ def light(name, kind, loc, target=None, energy=1000, color="#FFFFFF", size=2.0, 
     return ob
 
 
-A, B, C, D, E = St(0, 0), St(16, 0), St(32, 0), St(48, 0), St(48, 6.0)
+A, B, C, G, H, D, E = St(0, 0), St(16, 0), St(32, 0), St(48, 0), St(64, 0), St(80, 0), St(80, 6.0)
+P = St(D.x - 100 * PX, D.z + 14 * PX)  # protect: the tax account sits right of center, then the camera settles on it
 
 # ================================================================== WORLD
 world = bpy.data.worlds.new("world")
@@ -725,7 +743,7 @@ wL(wmix.outputs[0], wout.inputs["Surface"])
 
 # Backdrop: one long dot-grid wall behind every station
 bd = bmesh.new()
-_vs = [bd.verts.new((x, 0, z)) for x, z in ((-22, -18), (72, -18), (72, 26), (-22, 26))]
+_vs = [bd.verts.new((x, 0, z)) for x, z in ((-22, -18), (104, -18), (104, 26), (-22, 26))]
 bd.faces.new(_vs)
 backdrop = mesh_obj("backdrop", bd, MAT["backdrop"], (0, 10, 0))
 backdrop.visible_shadow = False
@@ -738,8 +756,8 @@ mote_me = bpy.data.meshes.new("mote")
 mote_bm.to_mesh(mote_me)
 mote_bm.free()
 mote_me.materials.append(MAT["mote"])
-for i in range(240):
-    p = Vector((random.uniform(-7, 55), random.uniform(-16.0, -9.0), random.uniform(-7.5, 13.5)))
+for i in range(400):
+    p = Vector((random.uniform(-7, 87), random.uniform(-16.0, -9.0), random.uniform(-7.5, 13.5)))
     mo = share(f"mote{i}", mote_me, p)
     mo.scale = v3(random.uniform(0.018, 0.05))
     mo.color = (random.uniform(0.35, 1.3), 1, 1, 1)
@@ -772,15 +790,27 @@ def stv(st):
 
 
 T_MOVE_2 = T_LEGACY + 92  # camera D -> E (the end card) starts
-key(rig, "location", [
-    (0, stv(A), "LINEAR"), (T_MOVE_1, stv(A), "CUBIC", "EASE_IN_OUT"), (T_MOVE_1 + 30, stv(D), "LINEAR"),
-    (T_MOVE_2, stv(D), "CUBIC", "EASE_IN_OUT"), (T_MOVE_2 + 34, stv(E), "LINEAR"), (F_END, stv(E))])
+MOVES = [(T_MOVE_1, A, B), (T_MOVE_2A, B, C), (T_MOVE_3, C, G), (T_MOVE_4, G, H), (T_MOVE_5, H, P)]
+rig_keys = [(0, stv(A), "LINEAR")]
+for t, s0, s1 in MOVES:
+    rig_keys += [(t, stv(s0), "CUBIC", "EASE_IN_OUT"), (t + 30, stv(s1), "LINEAR")]
+rig_keys += [(T_MOVE_6, stv(P), "CUBIC", "EASE_IN_OUT"), (T_MOVE_6 + 28, stv(D), "LINEAR"),
+             (T_MOVE_2, stv(D), "CUBIC", "EASE_IN_OUT"), (T_MOVE_2 + 34, stv(E), "LINEAR"), (F_END, stv(E))]
+key(rig, "location", rig_keys)
 # slow drift keeps every hold alive: (frame, tilt deg, yaw deg) and (frame, camera distance)
-for f, tilt, yaw in [(0, -3, 8), (T_MOVE_1, 0, 2), (T_MOVE_1 + 30, -7, 6), (T_LEGACY + 60, -6, 1),
+for f, tilt, yaw in [(0, -3, 8), (T_MOVE_1, 0, 2), (T_MOVE_1 + 30, -2, -4), (T_MOVE_2A, -1, 3),
+                     (T_MOVE_2A + 30, -5, 6), (T_MOVE_3, -4, 1), (T_MOVE_3 + 30, -3, -5), (T_MOVE_4, -2, 2),
+                     (T_MOVE_4 + 30, -2, 5), (T_MOVE_5, -1, -2), (T_MOVE_5 + 30, -7, 5), (T_MOVE_6, -7, 3),
+                     (T_MOVE_6 + 28, -7, 4), (T_LEGACY + 60, -6, 1),
                      (T_MOVE_2, -3, -3), (T_MOVE_2 + 34, 0, 0), (F_END, 0, 0)]:
     key(rig, "rotation_euler", [(f, (math.radians(tilt), 0, math.radians(yaw)))])
-for f, dist in [(0, 23.5), (T_HOOK_OUT, 21.0), (T_MOVE_1, 20.0), (T_MOVE_1 + 15, 23.0), (T_MOVE_1 + 30, 21.0),
-                (T_LEGACY + 60, 19.8), (T_MOVE_2, 20.5), (T_MOVE_2 + 17, 22.5), (T_MOVE_2 + 34, 20.6), (F_END, 19.7)]:
+_dist = [(0, 23.5), (T_HOOK_OUT - 12, 21.0)]
+for t, _, _ in MOVES:
+    _dist += [(t, 19.8), (t + 15, 23.0), (t + 30, 20.8)]
+_dist[2] = (T_MOVE_1, 20.0)
+_dist += [(T_MOVE_6, 20.2), (T_MOVE_6 + 28, 21.0),
+          (T_LEGACY + 60, 19.8), (T_MOVE_2, 20.5), (T_MOVE_2 + 17, 22.5), (T_MOVE_2 + 34, 20.6), (F_END, 19.7)]
+for f, dist in _dist:
     key(cam, "location", [(f, -dist)], 1)
 
 
@@ -791,31 +821,450 @@ def shake(t, amp):
     key(cam, "location", [(t + dt, -amp * s * 0.7, "SINE", "EASE_IN_OUT") for dt, s in seq], 2)
 
 
-# ================================================================== STATION A: the hook (example scene)
-# Replace this with the storyboard's scenes. One station per idea; the camera travels between them.
-light("A_key", "AREA", (-2, -11, 8), (0, 0, -2), 900, "#FFF3DD", 9)
+# ================================================================== SCENE HELPERS
+def parent_to(ob, root):
+    """Parent keeping the world position (root has identity rotation and scale when this runs)."""
+    wl = ob.location.copy()
+    ob.parent = root
+    ob.location = wl - root.location
+    return ob
 
-s1_eb = chars(A, 80, 170, HOOK_EYEBROW, "doto", 34)
+
+def empty(name, loc):
+    e = bpy.data.objects.new(name, None)
+    COL.objects.link(e)
+    e.location = loc
+    return e
+
+
+def lit(ob, a=1.0, r=1.0):
+    ob.color = (r, 1, 1, a)
+    return ob
+
+
+def label(st, xpx, ypx, body, font, size_px, mat, spacing=1.0, align="LEFT", y=0.0, extrude=0.008):
+    ob = mk_text(body, body, font, size_px, MAT[mat], spacing, extrude, align)
+    ob.location = W(st, xpx, ypx, y)
+    return ob
+
+
+def flat(st, xpx, ypx, wpx, hpx, mat, y=0.0, a=1.0, depth=0.01):
+    """A thin box centred on storyboard (x, y): rules, placeholder lines, light lines."""
+    ob = mesh_obj("flat", box(wpx * PX, hpx * PX, depth), MAT[mat], W(st, xpx, ypx, y))
+    ob.color = (1, 1, 1, a)
+    ob.visible_shadow = False
+    return ob
+
+
+def pill(st, cx, cy, body, wpx, y=-0.3):
+    """Gold-tinted rounded chip with a Doto label; returns its root (animate the root's scale)."""
+    root = empty("pill_" + body, W(st, cx, cy, y))
+    hw, hh = wpx / 2 * PX, 36 * PX
+    fill = mesh_obj("pill_fill", prism(rounded_rect(hw, hh, hh * 0.999, 12), 0.02), MAT["goldsolid"], (0, 0.01, 0), root)
+    lit(fill, 0.07)
+    fill.visible_shadow = False
+    rim = mesh_obj("pill_rim", ring_strip(rounded_rect(hw, hh, hh * 0.999, 12), rounded_rect(hw - 2 * PX, hh - 2 * PX, hh - 2 * PX, 12)), MAT["goldsolid"], (0, -0.005, 0), root)
+    lit(rim, 0.6)
+    rim.visible_shadow = False
+    t = mk_text("pill_t", body, "doto", 30, MAT["champ"], 1.3, 0.008, "CENTER")
+    t.parent = root
+    t.location = (0, -0.02, -11 * PX)
+    lit(t)
+    root.scale = v3(0.0)
+    return root
+
+
+def top_round_rect(hw, hh, rad, seg=8):
+    """Rectangle with rounded top corners only (a tile's header band)."""
+    pts = []
+    for cx, cz, a0 in ((hw - rad, hh - rad, 0), (-hw + rad, hh - rad, 90)):
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg)
+            pts.append((cx + rad * math.cos(a), cz + rad * math.sin(a)))
+    return pts + [(-hw, -hh), (hw, -hh)]
+
+
+def pop(root, t, dur=12, s=1.0):
+    key(root, "scale", [(t - 1, v3(0.0), "CONSTANT"), (t, v3(0.0), "BACK", "EASE_OUT"), (t + dur, v3(s))])
+
+
+coin_me = bpy.data.meshes.new("coin")
+_b = cylinder(42 * PX, 0.09, 48, "Y")
+_b.to_mesh(coin_me)
+_b.free()
+for _p in coin_me.polygons:
+    _p.use_smooth = abs(_p.normal.y) < 0.5  # smooth rim, flat faces (reads as a coin, not a ball)
+coin_me.materials.append(MAT["metal_coin"])
+coin_ring_me = bpy.data.meshes.new("coin_ring")
+_b = torus(42 * PX * 0.78, 0.012, 48, 6, "Y")
+_b.to_mesh(coin_ring_me)
+_b.free()
+coin_ring_me.materials.append(MAT["metal_dark"])
+ghost_me = bpy.data.meshes.new("ghost")
+_b = torus(42 * PX, 0.008, 48, 6, "Y")
+_b.to_mesh(ghost_me)
+_b.free()
+ghost_me.materials.append(MAT["goldsolid"])
+
+# ================================================================== STATION A: 01 the hook
+light("A_key", "AREA", (-2, -11, 8), (0, 0, -2), 900, "#FFF3DD", 9)
+light("A_rim", "AREA", (5, 4, -2), (0, 0, -4), 500, "#FFD58A", 4)
+
+coins = []
+for i in range(40):
+    row, col = divmod(i, 8)
+    pos = W(A, 540 + (col - 3.5) * 108, 760 + row * 108)
+    if i == 32:
+        coins.append(None)
+        continue
+    cn = share(f"hcoin{i}", coin_me, pos)
+    bevel(cn, 0.012, 2)
+    rg = share(f"hcoin_ring{i}", coin_ring_me, (0, -0.045, 0))
+    rg.parent = cn
+    d = math.hypot(row - 2, col - 3.5)
+    t0 = round(4 + d * 2.4)
+    key(cn, "scale", [(t0, v3(0.0), "BACK", "EASE_OUT"), (t0 + 14, v3(1.0))])
+    key(cn, "rotation_euler", [(t0, pi / 2, "EXPO", "EASE_OUT"), (t0 + 16, 0.0)], 2)
+    coins.append(cn)
+coin_halo = glow_plane("coin_halo", W(A, 540, 980, 1.2), 5.2, 3.2)
+fade(coin_halo, [(10, 0.0), (40, 0.35), (T_MOVE_1 + 20, 0.35)])
+
+# Seven coins drop out of frame, last one first
+for k, i in enumerate(range(39, 32, -1)):
+    cn = coins[i]
+    t = T_DROP + k * 4
+    p0 = cn.location.copy()
+    key(cn, "location", [(t, p0, "QUAD", "EASE_IN"), (t + 22, p0 + Vector((random.uniform(-0.5, 0.5), -0.6, -9.5)))])
+    key(cn, "rotation_euler", [(t, (0, 0, 0), "QUAD", "EASE_IN"), (t + 22, (random.uniform(-2.5, 2.5), random.uniform(-1.5, 1.5), 0))])
+    gh = share(f"ghost{i}", ghost_me, p0)
+    gh.color = (1, 1, 1, 0)
+    gh.visible_shadow = False
+    fade(gh, [(t + 4, 0.0), (t + 12, 0.28)])
+
+# The 8th coin cracks: 57% stays, 43% falls (7,427 is 7.43 coins)
+c8 = W(A, 540 - 3.5 * 108, 760 + 4 * 108)
+R8 = 42 * PX
+
+
+def wedge(a0, a1, n=28):
+    return [(0.0, 0.0)] + [(R8 * math.cos(math.radians(a0 + (a1 - a0) * j / n)), R8 * math.sin(math.radians(a0 + (a1 - a0) * j / n))) for j in range(n + 1)]
+
+
+KEEP_A0, CUT_A = -115.0, 90.0          # clockwise from 12 o'clock: 205 deg (57%) kept
+keep = mesh_obj("c8_keep", prism(wedge(KEEP_A0, CUT_A), 0.09), MAT["metal_coin"], c8)
+lost = mesh_obj("c8_lost", prism(wedge(CUT_A, 360 + KEEP_A0), 0.09), MAT["metal_coin"], c8)
+for pc in (keep, lost):
+    bevel(pc, 0.012, 2)
+    key(pc, "scale", [(14, v3(0.0), "BACK", "EASE_OUT"), (28, v3(1.0))])
+    key(pc, "rotation_euler", [(14, pi / 2, "EXPO", "EASE_OUT"), (30, 0.0)], 2)
+gh8 = share("ghost32", ghost_me, c8)
+gh8.color = (1, 1, 1, 0)
+gh8.visible_shadow = False
+fade(gh8, [(T_CRACK + 10, 0.0), (T_CRACK + 18, 0.28)])
+for k, a in enumerate((CUT_A, KEEP_A0)):
+    cr = mesh_obj("crack", box(R8 * 0.98, 0.02, 0.01, "left"), MAT["flashline"], c8 + Vector((0, -0.06, 0)))
+    cr.rotation_euler = (0, -math.radians(a), 0)
+    cr.color = (1, 1, 1, 0)
+    key(cr, "scale", [(T_CRACK + k, (0.0, 1, 1), "EXPO", "EASE_OUT"), (T_CRACK + k + 5, (1.0, 1, 1))])
+    fade(cr, [(T_CRACK + k, 0.0, "CONSTANT"), (T_CRACK + k + 1, 1.0, "SINE", "EASE_IN"), (T_CRACK + 14, 0.0)])
+mid = math.radians((CUT_A + 360 + KEEP_A0) / 2)
+u = Vector((math.cos(mid), 0, math.sin(mid)))
+key(lost, "location", [(T_CRACK + 5, c8, "EXPO", "EASE_OUT"), (T_CRACK + 11, c8 + u * 0.12 + Vector((0, -0.1, 0.05)), "QUAD", "EASE_IN"),
+                       (T_CRACK + 33, c8 + u * 0.4 + Vector((0, -0.8, -8.0)))])
+key(lost, "rotation_euler", [(T_CRACK + 5, (0, 0, 0), "QUAD", "EASE_IN"), (T_CRACK + 33, (1.8, -2.2, 0.3))])
+
+s1_eb = chars(A, 80, 170, "2026 FEDERAL EXAMPLE", "doto", 34)
 flicker_on(s1_eb, 0, 0.8)
-s1_l1 = words(A, 80, 300, HOOK_LINE_1, "o900", 104)
+s1_l1 = words(A, 80, 290, "$40K NIL deal.", "o900", 104)
 rise(s1_l1, 2, 4)
-stat = big(A, 72, 520, HOOK_STAT, 250)
-key(stat, "rotation_euler", [(8, pi / 2 - 1.5, "BACK", "EASE_OUT"), (24, pi / 2)], 0)
-key(stat, "scale", [(8, v3(0.85), "EXPO", "EASE_OUT"), (22, v3(1.0))])
-fade(stat, [(8, 0.0), (14, 1.0)])
-key(stat, "color", [(30, 1.0), (36, 1.7), (54, 1.0)], 0)  # R channel = glow boost on the gold
-shake(8, 0.04)
-s1_l3 = words(A, 80, 610, HOOK_LINE_3, "o600", 64)
-rise(s1_l3, 16, 4)
-src = mk_text("source", HOOK_SOURCE, "mono", 24, MAT["muted"], extrude=0.005)
+stat = big(A, 68, 500, "$7,400", 230)
+key(stat, "scale", [(T_STAT, v3(1.7), "EXPO", "EASE_OUT"), (T_STAT + 12, v3(1.0))])
+key(stat, "rotation_euler", [(T_STAT, -0.3, "EXPO", "EASE_OUT"), (T_STAT + 14, 0.0)], 1)
+fade(stat, [(T_STAT, 0.0), (T_STAT + 4, 1.0)])
+key(stat, "color", [(T_STAT + 6, 1.0), (T_STAT + 12, 1.8), (T_STAT + 34, 1.0)], 0)
+shake(T_STAT + 2, 0.04)
+s1_l3 = words(A, 80, 590, "tax bill.", "o800", 72)
+rise(s1_l3, T_STAT + 8, 4)
+src = mk_text("source", "Single filer, no other income. State tax not shown.", "mono", 24, MAT["muted"], extrude=0.005)
 src.location = W(A, 80, 1312)
-fade(src, [(28, 0.0), (40, 1.0), (T_MOVE_1 - 4, 1.0), (T_MOVE_1 + 6, 0.0)])
+fade(src, [(28, 0.0), (40, 1.0), (T_MOVE_1, 1.0), (T_MOVE_1 + 8, 0.0)])
 
 flicker_off(s1_eb, T_HOOK_OUT)
-leave(s1_l1, T_HOOK_OUT + 4)
-leave(s1_l3, T_HOOK_OUT + 7)
-key(stat, "rotation_euler", [(T_HOOK_OUT + 6, pi / 2, "CUBIC", "EASE_IN"), (T_HOOK_OUT + 17, pi / 2 + 1.5)], 0)
-fade(stat, [(T_HOOK_OUT + 10, 1.0), (T_HOOK_OUT + 17, 0.0)])
+leave(s1_l1, T_HOOK_OUT + 2)
+leave(s1_l3, T_HOOK_OUT + 5)
+key(stat, "rotation_euler", [(T_HOOK_OUT + 4, pi / 2, "CUBIC", "EASE_IN"), (T_HOOK_OUT + 15, pi / 2 + 1.5)], 0)
+fade(stat, [(T_HOOK_OUT + 8, 1.0), (T_HOOK_OUT + 15, 0.0)])
+
+# ================================================================== STATION B: 02 the 1099
+light("B_key", "AREA", (B.x - 4, -10, 6), (B.x, 0, -2), 800, "#FFF1DA", 8)
+light("B_rim", "AREA", (B.x + 6, 4, 3), (B.x, 0, -2), 900, "#FFD58A", 3)
+FD = 0.3
+form = mesh_obj("form", prism(rounded_rect(390 * PX, 235 * PX, 18 * PX), FD), MAT["navy"], W(B, 540, 935))
+bevel(form, 0.02, 2)
+fz = form.location.z
+key(form, "location", [(140, fz - 7.0, "EXPO", "EASE_OUT"), (164, fz)], 2)
+key(form, "rotation_euler", [(140, 0.5, "EXPO", "EASE_OUT"), (166, 0.0)], 0)
+form_halo = glow_plane("form_halo", W(B, 700, 1050, 1.0), 3.6, 3.0)
+fade(form_halo, [(150, 0.0), (176, 0.45)])
+FY = -FD / 2 - 0.02
+f_head = chars(B, 200, 775, "FORM 1099", "doto", 40, "goldsolid", 1.3, y=FY)
+flicker_on(f_head, 164, 0.9)
+f_lines = [flat(B, 200 + 260, 815, 520, 10, "muted", FY, 0.0), flat(B, 200 + 182, 849, 364, 10, "muted", FY, 0.0),
+           flat(B, 540, 900, 680, 2, "muted", FY, 0.0)]
+for k, ln in enumerate(f_lines):
+    fade(ln, [(168 + k * 2, 0.0), (178 + k * 2, 0.35 if k < 2 else 0.25)])
+f_paid = chars(B, 200, 965, "PAID TO YOU", "doto", 30, "muted", 1.3, y=FY)
+flicker_on(f_paid, 172, 0.7)
+f_amt = words(B, 880, 968, "$40,000", "o800", 52, align="RIGHT", y=FY, extrude=0.01)
+rise(f_amt, 176, 2, dz=0.15, tilt=-0.5)
+row_fill = mesh_obj("row_fill", prism(rounded_rect(360 * PX, 55 * PX, 14 * PX), 0.01), MAT["goldsolid"], W(B, 540, 1065, FY))
+row_rim = mesh_obj("row_rim", ring_strip(rounded_rect(360 * PX, 55 * PX, 14 * PX), rounded_rect(358 * PX, 53 * PX, 12 * PX)), MAT["goldsolid"], W(B, 540, 1065, FY - 0.006))
+for ob, a in ((row_fill, 0.12), (row_rim, 0.6)):
+    ob.color = (1, 1, 1, 0)
+    ob.visible_shadow = False
+    fade(ob, [(180, 0.0), (190, a)])
+key(row_fill, "color", [(T_ZERO, 1.0), (T_ZERO + 5, 2.4), (T_ZERO + 24, 1.0)], 0)
+f_tax = chars(B, 210, 1078, "TAX TAKEN OUT", "doto", 30, "champ", 1.3, y=FY - 0.01)
+flicker_on(f_tax, 184, 0.7)
+zero = big(B, 870 - measure("$0", "o900", 76) / PX, 1088, "$0", 76, extrude=0.05)
+zero.location.y = FY - 0.03
+key(zero, "scale", [(190, v3(0.0), "BACK", "EASE_OUT"), (202, v3(1.0)), (T_ZERO, v3(1.0), "SINE", "EASE_OUT"),
+                    (T_ZERO + 5, v3(1.28), "SINE", "EASE_IN_OUT"), (T_ZERO + 16, v3(1.0))])
+fade(zero, [(190, 0.0), (194, 1.0)])
+key(zero, "color", [(T_ZERO, 1.0), (T_ZERO + 5, 2.2), (T_ZERO + 26, 1.1)], 0)
+zero_halo = glow_plane("zero_halo", W(B, 838, 1062, FY + 0.3), 1.0, 0.7, "halo_champ")
+fade(zero_halo, [(T_ZERO, 0.0), (T_ZERO + 5, 0.9), (T_ZERO + 30, 0.25)])
+edge = glow_plane("edge_sweep", W(B, 180, 1065, FY - 0.05), 0.22, 0.62, "halo_champ")
+key(edge, "location", [(T_ZERO - 4, W(B, 190, 1065).x, "SINE", "EASE_IN_OUT"), (T_ZERO + 22, W(B, 890, 1065).x)], 0)
+fade(edge, [(T_ZERO - 4, 0.0), (T_ZERO + 2, 0.9), (T_ZERO + 16, 0.9), (T_ZERO + 24, 0.0)])
+
+s2_eb = chars(B, 80, 170, "THE 1099", "doto", 34)
+flicker_on(s2_eb, 142, 1.0)
+s2_l1 = words(B, 80, 290, "Nobody takes it out.", "o900", 92)
+rise(s2_l1, 144, 3)
+s2_l2 = words(B, 80, 410, "To the IRS, you're", "o700", 72, mat="soft")
+rise(s2_l2, 176, 3)
+s2_l3 = words(B, 80, 530, "a business.", "o900", 112, gold=("business.",))
+rise(s2_l3, T_ZERO - 12, 4)
+key(s2_l3[-1], "color", [(T_ZERO, 1.0), (T_ZERO + 6, 2.0), (T_ZERO + 24, 1.0)], 0)
+flicker_off(s2_eb, T_MOVE_2A - 6)
+leave(s2_l1 + s2_l2 + s2_l3, T_MOVE_2A - 4, 1)
+
+# ================================================================== STATION C: 03 it stacks
+light("C_key", "AREA", (C.x - 5, -10, 7), (C.x, 0, -2.5), 1500, "#FFEBCB", 8)
+light("C_rim", "AREA", (C.x + 6, 5, 4), (C.x, 0, -1), 1500, "#FFD58A", 4)
+C_flash = light("C_flash", "POINT", W(C, 540, 1150, -1.6), None, 0, "#FFE2A0", 0.4)
+SW, SD = 780 * PX, 2.2
+SLABS = (("INCOME TAX", "$1,775", 80, T_SLAB_1), ("SELF-EMPLOYMENT", "$5,652", 232, T_SLAB_2))
+z_floor = (675 - 1190) * PX
+zb = z_floor
+slab_obs = []
+for k, (nm, amt, hpx, t_land) in enumerate(SLABS):
+    sl = mesh_obj(nm.lower(), box(SW, hpx * PX, SD, "bottom"), MAT["navy"], (C.x, 0, zb))
+    bevel(sl, 0.04, 3)
+    drop = 3.0 if k == 0 else 16.0
+    key(sl, "location", [(t_land - (12 if k == 0 else 18), zb + drop, "QUAD", "EASE_IN"), (t_land, zb, "QUAD", "EASE_OUT"),
+                         (t_land + 3, zb + (0.05 if k == 0 else 0.14), "QUAD", "EASE_IN"), (t_land + 6, zb)], 2)
+    t_fall = t_land - (12 if k == 0 else 18)
+    key(sl, "scale", [(t_fall - 1, v3(0.0), "CONSTANT"), (t_fall, v3(1.0), "CONSTANT")])
+    seam = mesh_obj("seam", box(SW + 0.04, 0.035, SD + 0.04), MAT["goldemit"], (C.x, 0, zb + 0.01))
+    seam.color = (1.6, 1, 1, 0)
+    seam.visible_shadow = False
+    fade(seam, [(t_land - 1, 0.0, "CONSTANT"), (t_land, 1.0, "EXPO", "EASE_OUT"), (t_land + 18, 0.0)])
+    cz_px = 675 - (zb + hpx * PX / 2) * 108
+    fy = -SD / 2 - 0.035
+    lab = chars(C, 190, cz_px + 13, nm, "doto", 36, "goldsolid", 1.28, y=fy)
+    flicker_on(lab, t_land + 4, 0.8)
+    val = words(C, 894, cz_px + 16, amt, "o800", 46, align="RIGHT", y=fy, extrude=0.01)
+    rise(val, t_land + 10, 2, dz=0.15, tilt=-0.5)
+    slab_obs.append(sl)
+    zb += hpx * PX
+shake(T_SLAB_1, 0.025)
+shake(T_SLAB_2, 0.085)
+key(C_flash.data, "energy", [(T_SLAB_2 - 2, 0.0, "EXPO", "EASE_OUT"), (T_SLAB_2 + 1, 1800.0, "EXPO", "EASE_OUT"), (T_SLAB_2 + 16, 0.0)])
+stack_halo = glow_plane("stack_halo", W(C, 540, 1040, 1.6), 5.0, 3.0)
+fade(stack_halo, [(T_SLAB_1, 0.0), (T_SLAB_2, 0.3), (T_SLAB_2 + 4, 0.7), (T_SLAB_2 + 30, 0.4)])
+
+s3_eb = chars(C, 80, 170, "WHERE THE $7,400 GOES", "doto", 34)
+flicker_on(s3_eb, 262, 0.7)
+s3_l1 = words(C, 80, 290, "15.3% stacks", "o900", 104)
+rise(s3_l1, 264, 4)
+s3_l2 = words(C, 80, 400, "on top.", "o900", 104, gold=("on", "top."))
+rise(s3_l2, 272, 4)
+s3_l3 = words(C, 80, 500, "Both halves of Social Security", "o400", 46, mat="soft") + words(C, 80, 558, "and Medicare.", "o400", 46, mat="soft")
+rise(s3_l3, 284, 2)
+key(s3_l2[-1], "color", [(T_SLAB_2, 1.0), (T_SLAB_2 + 6, 1.9), (T_SLAB_2 + 26, 1.0)], 0)
+total = mk_text("total", "Total $7,427.", "mono", 24, MAT["muted"], extrude=0.005)
+total.location = W(C, 80, 1312)
+fade(total, [(T_SLAB_2 + 16, 0.0), (T_SLAB_2 + 28, 1.0), (T_MOVE_3, 1.0), (T_MOVE_3 + 8, 0.0)])
+flicker_off(s3_eb, T_MOVE_3 - 8)
+leave(s3_l1 + s3_l2 + s3_l3, T_MOVE_3 - 6, 1)
+
+# ================================================================== STATION G: 04 four deadlines
+light("G_key", "AREA", (G.x - 4, -10, 6), (G.x, 0, -2), 900, "#FFF1DA", 8)
+light("G_rim", "AREA", (G.x + 6, 4, 3), (G.x, 0, -2), 800, "#FFD58A", 3)
+MAT["navy_surf"] = mat_navy("navy_surf", NAVY_SURF, edge=0.8, rough=0.35)
+MAT["ink"] = mat_text("t_ink", NAVY_MID, NAVY_DEEP)
+TD = 0.3
+for k, mon in enumerate(("APR", "JUN", "SEP", "JAN")):
+    x = 80 + k * 236
+    t = T_TILE + k * 12
+    piv = empty(f"tile_{mon}", W(G, x + 106, 1050))
+    body = parent_to(mesh_obj("tbody", prism(rounded_rect(106 * PX, 145 * PX, 18 * PX), TD), MAT["navy"], W(G, x + 106, 905)), piv)
+    bevel(body, 0.015, 2)
+    head = parent_to(mesh_obj("thead", prism(top_round_rect(105 * PX, 38 * PX, 17 * PX), TD + 0.02), MAT["navy_surf"], W(G, x + 106, 798)), piv)
+    mt = parent_to(label(G, x + 106, 812, mon, "doto", 36, "champ", 1.3, "CENTER", y=-TD / 2 - 0.03), piv)
+    lit(mt)
+    dd = parent_to(label(G, x + 106, 990, "15", "o900", 130, "white", 1.0, "CENTER", y=-TD / 2 - 0.02, extrude=0.03), piv)
+    lit(dd)
+    key(piv, "scale", [(t - 1, v3(0.0), "CONSTANT"), (t, v3(1.0))])
+    key(piv, "rotation_euler", [(t, -pi / 2, "BACK", "EASE_OUT"), (t + 14, 0.0)], 0)
+    if mon == "JAN":
+        gold_head = parent_to(mesh_obj("thead_gold", prism(top_round_rect(106 * PX, 39 * PX, 18 * PX), TD + 0.03), MAT["goldsolid"], W(G, x + 106, 798)), piv)
+        gold_head.color = (1.15, 1, 1, 0)
+        gold_head.visible_shadow = False
+        fade(gold_head, [(T_JAN, 0.0), (T_JAN + 6, 1.0)])
+        ink = parent_to(label(G, x + 106, 812, mon, "doto", 36, "ink", 1.3, "CENTER", y=-TD / 2 - 0.045), piv)
+        fade(ink, [(T_JAN, 0.0), (T_JAN + 6, 1.0)])
+        fade(mt, [(T_JAN, 1.0), (T_JAN + 6, 0.0)])
+        rim_j = parent_to(mesh_obj("jan_rim", ring_strip(rounded_rect(108 * PX, 147 * PX, 19 * PX), rounded_rect(105 * PX, 144 * PX, 17 * PX)), MAT["goldsolid"], W(G, x + 106, 905, -TD / 2 - 0.01)), piv)
+        rim_j.color = (1.2, 1, 1, 0)
+        rim_j.visible_shadow = False
+        fade(rim_j, [(T_JAN, 0.0), (T_JAN + 6, 0.9)])
+        key(dd, "color", [(T_JAN, 1.0), (T_JAN + 6, 1.6), (T_JAN + 24, 1.0)], 0)
+        jan_halo = glow_plane("jan_halo", W(G, x + 106, 915, 0.6), 2.4, 2.4)
+        fade(jan_halo, [(T_JAN, 0.0), (T_JAN + 10, 0.8), (T_JAN + 40, 0.55)])
+nxt = pill(G, 894, 686, "NEXT", 140, y=-0.3)
+nz = nxt.location.z
+key(nxt, "scale", [(T_NEXT - 13, v3(0.0), "CONSTANT"), (T_NEXT - 12, v3(1.0))])
+key(nxt, "location", [(T_NEXT - 12, nz + 4.0, "QUAD", "EASE_IN"), (T_NEXT, nz, "QUAD", "EASE_OUT"), (T_NEXT + 3, nz + 0.08, "QUAD", "EASE_IN"), (T_NEXT + 6, nz)], 2)
+stem = flat(G, 894, 741, 3, 38, "goldsolid", -0.3, 0.0)
+fade(stem, [(T_NEXT + 2, 0.0), (T_NEXT + 8, 0.7)])
+
+s4_eb = chars(G, 80, 170, "OWE $1,000 OR MORE?", "doto", 34)
+flicker_on(s4_eb, 410, 0.7)
+s4 = words(G, 80, 290, "Pay four times", "o900", 104) + words(G, 80, 400, "a year.", "o900", 104, gold=("year.",))
+rise(s4, 414, 3)
+key(s4[-1], "color", [(T_JAN, 1.0), (T_JAN + 6, 1.8), (T_JAN + 24, 1.0)], 0)
+flicker_off(s4_eb, T_MOVE_4 - 8)
+leave(s4, T_MOVE_4 - 6, 1)
+
+# ================================================================== STATION H: 05 states count too
+light("H_key", "AREA", (H.x - 4, -10, 6), (H.x, 0, -2), 900, "#FFF1DA", 8)
+light("H_rim", "AREA", (H.x + 6, 4, 3), (H.x, 0, -2), 800, "#FFD58A", 3)
+deck = W(H, 540, 1720, -1.2)
+for k, lab in enumerate(("FEDERAL", "HOME STATE", "SCHOOL STATE", "WORK STATE")):
+    x, y = 80 + (k % 2) * 470, 620 + (k // 2) * 330
+    cx, cy = x + 225, y + 145
+    root = empty("card_" + lab, W(H, cx, cy))
+    cb = parent_to(mesh_obj("cbody", prism(rounded_rect(225 * PX, 145 * PX, 18 * PX), 0.2), MAT["navy"], W(H, cx, cy)), root)
+    bevel(cb, 0.015, 2)
+    fy = -0.12
+    t1 = parent_to(label(H, x + 36, y + 74, lab, "doto", 36, "goldsolid", 1.28, y=fy), root)
+    lit(t1)
+    for j in range(3):
+        wl = 340 - (j % 2) * 102
+        ln = parent_to(flat(H, x + 36 + wl / 2, y + 125 + j * 40, wl, 10, "muted", fy, 0.35), root)
+    rt = parent_to(label(H, x + 414, y + 262, "RETURN", "mono", 22, "muted", 1.0, "RIGHT", y=fy), root)
+    lit(rt)
+    t = T_CARD + k * 15
+    tgt = root.location.copy()
+    spin = (-1) ** k * 0.35
+    key(root, "location", [(t - 1, deck, "CONSTANT"), (t, deck, "EXPO", "EASE_OUT"), (t + 15, tgt)])
+    key(root, "rotation_euler", [(t, (0.5, spin, 0), "EXPO", "EASE_OUT"), (t + 16, (0, 0, 0))])
+    key(root, "scale", [(t - 1, v3(0.0), "CONSTANT"), (t, v3(0.85), "EXPO", "EASE_OUT"), (t + 15, v3(1.0))])
+cards_halo = glow_plane("cards_halo", W(H, 540, 935, 1.0), 5.0, 3.4)
+fade(cards_halo, [(T_CARD, 0.0), (T_CARD + 60, 0.35)])
+
+s5_eb = chars(H, 80, 170, "STATES COUNT TOO", "doto", 34)
+flicker_on(s5_eb, 530, 0.8)
+s5_l1 = words(H, 80, 290, "One deal.", "o900", 104)
+rise(s5_l1, 534, 4)
+s5_l2 = words(H, 80, 400, "Could be four returns.", "o900", 80, gold=("four", "returns."))
+rise(s5_l2, 546, 3)
+flicker_off(s5_eb, T_MOVE_5 - 8)
+leave(s5_l1 + s5_l2, T_MOVE_5 - 6, 1)
+
+# ================================================================== STATION P: 06 protect it
+# The tax account is built on station D's centre line: P is D shifted so it sits right of centre,
+# then the camera settles on it for the compass landing (its top face at y 866, where the 98's stack was).
+light("P_rim", "AREA", (D.x + 5, 4, 3), (D.x, 0, -2.5), 1100, "#FFD58A", 3)
+light("P_fill", "AREA", (D.x - 6, -9, 2), (D.x - 3, 0, -3), 500, "#FFF1DA", 6)
+VW, VH, VD = 400 * PX, 250 * PX, 1.6
+v_top = D.z + (675 - 866) * PX
+vroot = empty("vault_root", (D.x, 0, v_top))
+vault = parent_to(mesh_obj("vault", box(VW, VH, VD, "bottom"), MAT["navy"], (D.x, 0, v_top - VH)), vroot)
+bevel(vault, 0.04, 3)
+VY = -VD / 2 - 0.035
+vt = parent_to(label(D, 540, 866 + 125 + 4, "TAX", "doto", 64, "goldsolid", 1.3, "CENTER", y=VY), vroot)
+va = parent_to(label(D, 540, 866 + 125 + 58, "ACCOUNT", "doto", 32, "champ", 1.3, "CENTER", y=VY), vroot)
+for ob in (vt, va):
+    lit(ob)
+slot = parent_to(mesh_obj("slot", box(160 * PX, 0.05, 0.5), MAT["goldemit"], (D.x, -0.1, v_top + 0.004)), vroot)
+slot.color = (0.7, 1, 1, 0)
+slot.visible_shadow = False
+fade(slot, [(T_SCAN - 6, 0.0), (T_SCAN + 4, 1.0)])
+vz = vroot.location.z
+key(vroot, "location", [(650, vz - 8.0, "EXPO", "EASE_OUT"), (674, vz)], 2)
+key(vroot, "location", [(T_LEGACY + 92, vz, "QUAD", "EASE_IN"), (T_LEGACY + 118, vz - 5.0)], 2)
+vault_halo = glow_plane("vault_halo", (D.x, 1.2, v_top - 0.6), 3.2, 2.4)
+fade(vault_halo, [(670, 0.0), (700, 0.4), (T_LEGACY + 92, 0.4), (T_LEGACY + 104, 0.0)])
+
+# Coin stack on the left: ten coins, the top three (30%) go into the tax account
+CR, CT, CG = 96 * PX, 0.2, 0.235
+flat_coin_me = bpy.data.meshes.new("flat_coin")
+_b = cylinder(CR, CT, 64)
+_b.to_mesh(flat_coin_me)
+_b.free()
+for _p in flat_coin_me.polygons:
+    _p.use_smooth = abs(_p.normal.z) < 0.5
+flat_coin_me.materials.append(MAT["metal_coin"])
+sroot = empty("stack_root", W(P, 190, 1150))
+stack = []
+for k in range(10):
+    cn = share(f"scoin{k}", flat_coin_me, sroot.location + Vector((0, 0, k * CG + CT / 2)))
+    if k < 7:
+        parent_to(cn, sroot)  # the 70% that stays slides off with the stack
+    t = 652 + k * 2
+    z = cn.location.z
+    key(cn, "location", [(t, z + 2.5, "QUAD", "EASE_IN"), (t + 8, z, "QUAD", "EASE_OUT"), (t + 10, z + 0.04, "QUAD", "EASE_IN"), (t + 12, z)], 2)
+    key(cn, "scale", [(t - 1, v3(0.0), "CONSTANT"), (t, v3(1.0))])
+    stack.append(cn)
+key(sroot, "location", [(T_PROTECT_OUT + 1, sroot.location.x, "QUAD", "EASE_IN"), (T_PROTECT_OUT + 19, sroot.location.x - 7.0)], 0)
+cut_z = sroot.location.z + 7 * CG - (CG - CT) / 2
+scan = mesh_obj("scan", box(260 * PX, 3 * PX, 2.0), MAT["flashline"], (sroot.location.x, 0, cut_z))
+scan.color = (1, 1, 1, 0)
+scan.visible_shadow = False
+key(scan, "scale", [(T_SCAN, (0.0, 1, 1), "EXPO", "EASE_OUT"), (T_SCAN + 10, (1.0, 1, 1))])
+fade(scan, [(T_SCAN, 0.0, "CONSTANT"), (T_SCAN + 1, 1.0), (T_SCAN + 14, 1.0), (T_COIN + 20, 0.0)])
+scan_glow = glow_plane("scan_glow", (sroot.location.x, -1.3, cut_z), 1.6, 0.25, "halo_champ")
+key(scan_glow, "location", [(T_SCAN, sroot.location.x - 1.2, "SINE", "EASE_IN_OUT"), (T_SCAN + 14, sroot.location.x + 1.2)], 0)
+fade(scan_glow, [(T_SCAN, 0.0), (T_SCAN + 4, 0.9), (T_SCAN + 12, 0.9), (T_SCAN + 18, 0.0)])
+slot_w = Vector((D.x, -0.1, v_top))
+for j, k in enumerate((9, 8, 7)):
+    cn = stack[k]
+    t = T_COIN + j * 12
+    p0 = cn.location.copy()
+    apex = Vector(((p0.x + slot_w.x) / 2 - 0.3, -0.4, max(p0.z, slot_w.z) + 2.2))
+    above = slot_w + Vector((0, 0, 0.9))
+    key(cn, "location", [(t, p0, "SINE", "EASE_OUT"), (t + 9, apex, "SINE", "EASE_IN"), (t + 18, above, "QUAD", "EASE_IN"), (t + 22, slot_w + Vector((0, 0, -0.35)))])
+    key(cn, "rotation_euler", [(t, (0, 0, 0), "SINE", "EASE_IN_OUT"), (t + 18, (pi / 2, 0, 0.0))])
+    key(cn, "scale", [(t - 1, v3(1.0), "CONSTANT"), (t + 21, v3(1.0), "QUAD", "EASE_IN"), (t + 23, v3(0.0))])
+    key(slot, "color", [(t + 21, 0.7, "EXPO", "EASE_OUT"), (t + 24, 2.4), (t + 34, 0.8)], 0)
+
+pills = [pill(P, 400, 1226, "KEEP RECEIPTS", 360), pill(P, 760, 1226, "HIRE A CPA", 300)]
+for k, pl in enumerate(pills):
+    key(pl, "scale", [(T_PILL + k * 18 - 1, v3(0.0), "CONSTANT"), (T_PILL + k * 18, v3(0.0), "BACK", "EASE_OUT"), (T_PILL + k * 18 + 12, v3(1.0)),
+                      (T_PROTECT_OUT + 1 + k * 2, v3(1.0), "QUAD", "EASE_IN"), (T_PROTECT_OUT + 11 + k * 2, v3(0.0))])
+
+s6_eb = chars(P, 80, 170, "PROTECT IT", "doto", 34)
+flicker_on(s6_eb, 650, 1.0)
+s6_l1 = words(P, 80, 290, "Save 25 to 30%", "o900", 104)
+rise(s6_l1, 654, 3)
+s6_l2 = words(P, 80, 395, "the day it lands.", "o900", 84, gold=("the", "day", "it", "lands."))
+rise(s6_l2, 666, 3)
+flicker_off(s6_eb, T_PROTECT_OUT + 1)
+leave(s6_l1 + s6_l2, T_PROTECT_OUT, 1, dur=9)
 
 # ================================================================== STATION D: legacy, the compass lands
 # The PAC sign-off. 8-point compass rose: long cardinal star, short darker intercardinal star, ring.
@@ -910,11 +1359,27 @@ url.location = W(E, 540, 960)
 key(url, "location", [(T + 138, url.location.z - 0.2, "EXPO", "EASE_OUT"), (T + 154, url.location.z)], 2)
 fade(url, [(T + 138, 0.0), (T + 148, 1.0)])
 
+# Call to action under the end card (addition to the 98 close): same rise as the url
+cta = words(E, 540, 1110, "COMMENT TAX", "o900", 84, gold=("TAX",), align="CENTER", extrude=0.02)
+for ob in cta:
+    key(ob, "location", [(T_CTA, ob.location.z - 0.2, "EXPO", "EASE_OUT"), (T_CTA + 16, ob.location.z)], 2)
+    fade(ob, [(T_CTA, 0.0), (T_CTA + 10, 1.0)])
+key(cta[-1], "color", [(T_CTA + 8, 1.0), (T_CTA + 14, 1.7), (T_CTA + 34, 1.0)], 0)
+checklist = mk_text("checklist", "Get the free NIL tax checklist.", "o400", 40, MAT["soft"], 1.0, 0.008, "CENTER")
+checklist.location = W(E, 540, 1178)
+fade(checklist, [(T_CTA + 8, 0.0, "SINE", "EASE_OUT"), (T_CTA + 22, 1.0)])
+
 # ================================================================== MOTE CLEANUP
 from bpy_extras.object_utils import world_to_camera_view
 ZONES = [  # (frames, x0, x1, y0, y1) in output pixels, top-left origin
-    (range(20, T_HOOK_OUT, 15), 30, 760, 110, 660),          # hook text
-    (range(T_LEGACY + 140, F_END + 1, 10), 150, 930, 380, 1010),  # end card
+    (range(20, T_HOOK_OUT, 15), 30, 880, 110, 660),            # 01 hook text
+    (range(160, T_MOVE_2A, 15), 30, 900, 110, 560),             # 02 the 1099
+    (range(280, T_MOVE_3, 15), 30, 900, 110, 590),              # 03 the stack
+    (range(430, T_MOVE_4, 15), 30, 760, 110, 420),              # 04 deadlines
+    (range(550, T_MOVE_5, 15), 30, 1000, 110, 420),             # 05 states
+    (range(670, T_PROTECT_OUT, 15), 30, 900, 110, 420),         # 06 protect
+    (range(T_LEGACY + 20, T_LEGACY + 86, 15), 30, 900, 110, 360),  # 07 legacy line
+    (range(T_LEGACY + 140, F_END + 1, 10), 150, 930, 380, 1220),  # end card, down through the call to action
 ]
 doomed = set()
 for frames, x0, x1, y0, y1 in ZONES:
@@ -954,7 +1419,7 @@ for ob in bpy.data.objects:
 print("visibility keys:", hidden_keys)
 
 # ================================================================== RENDER + COMPOSITOR
-S.frame_start, S.frame_end = 0, F_END
+S.frame_start, S.frame_end = 0, F_END - 1  # 1,035 frames, 34.5 s
 S.render.fps = 30
 S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = 1080, 1350, 100
 S.render.engine = "CYCLES"
