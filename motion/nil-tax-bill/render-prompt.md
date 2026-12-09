@@ -4,7 +4,8 @@ Build and render "The 1099 Tax Bill," a PAC motion graphic, with the pac-motion-
 
 1. Run `git fetch origin claude/nil-tax-motion-1796781084`. If that branch exists, check it out. It has the scaffolded project at motion/nil-tax-bill (ship-gated copy, approved storyboard at storyboard/storyboard.html, narration timing, LinkedIn post) plus two skill updates: the 8-point compass rules and assets/compass-8pt.svg.
 2. If it does not exist, check out `claude/blissful-pascal-akx5xn` (it has the skill and nil-other-98), create a branch `claude/nil-tax-motion-render`, run `python3 .claude/skills/pac-motion-graphic/scripts/new_project.py nil-tax-bill "The 1099 Tax Bill"`, and build from the spec below. Everything you need is in this prompt.
-3. Run `bash .claude/skills/pac-motion-graphic/scripts/setup.sh` and confirm `blender --version` prints Blender 5.3. If the Blender download fails, stop and tell me which host was refused. Do not try another source.
+3. Note: motion/nil-tax-bill/blender/build.py is still the untouched template (its station A is the 98's demo "Fewer than 2%" hook). Do not render it as is. Replace station A with scenes 01 to 06 below and keep stations D and E.
+4. Run `bash .claude/skills/pac-motion-graphic/scripts/setup.sh` and confirm `blender --version` prints Blender 5.3. If the Blender download fails, stop and tell me which host was refused. Do not try another source.
 
 ## 1. Decisions already made (do not reopen)
 
