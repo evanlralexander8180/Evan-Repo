@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XB Athlete Business HQ</title>
+<meta name="claude:search" content="Private concept site for a class of 2028 tight end, built as an athlete business hub for brand partnerships. Visitors scroll a cinematic electric blue sports editorial page, browse a playbook of chapters, design an XB x brand campaign poster in a live studio and preview a parent-managed inquiry brief. Also called an NIL site, athlete brand site or media kit.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800;1,900&family=Inter:wght@400..700&display=swap">
+<style>
+/* Layout idea: a route tree. One glowing line runs through the page like a drawn-up play,
+   chapters are routes, light and dark sections alternate like quarters. */
+:root{
+  --blue:#1E6CFF; --navy:#0A1020; --ice:#F4F8FF; --silver:#B8C2D1; --glow:#4DA3FF;
+  --navy-2:#111A33; --line:rgb(184 194 209 / .18); --ink:#0A1020;
+  --display:"Barlow Condensed","Arial Narrow","Helvetica Neue Condensed",Impact,sans-serif;
+  --body:"Inter","Helvetica Neue",Arial,sans-serif;
+  --gut:clamp(18px,4.5vw,72px); --ease:cubic-bezier(.2,.9,.2,1);
+  --bc:#FF5A1F; --bc-ink:#0A1020;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+main,footer{overflow-x:clip}
+body{margin:0;background:var(--navy);color:var(--ice);font:400 16px/1.6 var(--body);overflow-x:clip}
+img,svg,canvas{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--glow);outline-offset:3px;border-radius:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{padding-inline:var(--gut);max-width:1480px;margin-inline:auto}
+
+/* type */
+.d{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;line-height:.82;letter-spacing:-.01em;text-wrap:balance}
+.h2{font-size:clamp(56px,10.5vw,168px)}
+.h3{font-family:var(--display);font-weight:800;text-transform:uppercase;font-size:clamp(26px,3vw,40px);line-height:1}
+.out{color:transparent;-webkit-text-stroke:2px var(--blue)}
+.light .out{-webkit-text-stroke-color:var(--blue)}
+.tag{display:inline-flex;justify-self:start;width:fit-content;gap:.6em;align-items:center;font:600 13px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;padding:.55em .8em .5em;background:var(--blue);color:#fff}
+.tag--ghost{background:none;border:1px solid var(--line);color:var(--silver)}
+.light .tag--ghost{border-color:rgb(10 16 32 / .2);color:#3b4763}
+.lede{font-size:clamp(17px,1.5vw,21px);max-width:58ch;color:var(--silver)}
+.light .lede{color:#33405c}
+.note{font-size:13px;line-height:1.5;color:#8d99ad;max-width:70ch}
+.light .note{color:#55617a}
+.src{font-size:12px;letter-spacing:.04em;color:#8d99ad}
+.src a{text-underline-offset:3px}
+.light{background:var(--ice);color:var(--ink);color-scheme:light}
+section{position:relative}
+.sec{padding-block:clamp(72px,11vw,170px)}
+.sec__head{display:grid;gap:22px;margin-bottom:clamp(36px,6vw,84px)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:.7em;font:800 18px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;padding:1.05em 1.5em 1em;border:0;border-radius:999px;background:var(--blue);color:#fff;cursor:pointer;transition:transform .35s var(--ease),background .25s,box-shadow .35s;box-shadow:0 0 0 0 rgb(30 108 255 / .5)}
+.btn:hover{background:#3a80ff;box-shadow:0 12px 40px -8px rgb(30 108 255 / .8)}
+.btn i{display:inline-block;font-style:normal;transition:transform .35s var(--ease)}
+.btn:hover i{transform:translateX(6px)}
+.btn--ghost{background:none;box-shadow:inset 0 0 0 1.5px currentColor;color:inherit}
+.btn--ghost:hover{background:rgb(77 163 255 / .14);box-shadow:inset 0 0 0 1.5px var(--glow)}
+.btn--sm{font-size:15px;padding:.8em 1.2em .75em}
+
+/* preview bar + top bar */
+.preview{position:relative;z-index:60;background:#060a15;color:#9fb0cc;font-size:12px;letter-spacing:.05em;text-align:center;padding:8px var(--gut);border-bottom:1px solid var(--line)}
+.preview b{color:#fff;font-weight:600}
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px var(--gut);transition:background .3s,backdrop-filter .3s;mix-blend-mode:normal}
+.top.is-stuck{background:rgb(10 16 32 / .78);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.mark{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--ice);color:var(--navy);font:900 italic 24px/1 var(--display);text-decoration:none;letter-spacing:-.02em;white-space:nowrap;flex:none;padding-right:3px;transition:transform .5s var(--ease)}
+.mark:hover{transform:rotate(-12deg) scale(1.06)}
+.mark span{color:var(--blue)}
+.top__nav{display:flex;gap:clamp(14px,2.2vw,34px)}
+.top__nav a{font:600 15px/1 var(--display);letter-spacing:.2em;text-transform:uppercase;text-decoration:none;color:var(--silver);padding:8px 0;position:relative}
+.top__nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--glow);transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease)}
+.top__nav a:hover,.top__nav a[aria-current]{color:#fff}
+.top__nav a:hover::after,.top__nav a[aria-current]::after{transform:scaleX(1)}
+.top__right{display:flex;gap:10px;align-items:center}
+.menu-btn{display:none;width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:none;cursor:pointer;place-items:center}
+.menu-btn span{display:block;width:18px;height:2px;background:#fff;box-shadow:0 6px 0 #fff,0 -6px 0 #fff}
+.menu{position:fixed;inset:0;z-index:70;background:var(--blue);color:#fff;display:none;flex-direction:column;justify-content:center;padding:var(--gut)}
+.menu.open{display:flex}
+.menu a{font:900 italic clamp(44px,13vw,96px)/.95 var(--display);text-transform:uppercase;text-decoration:none;display:flex;gap:.3em;align-items:baseline}
+.menu a small{font:600 14px var(--display);letter-spacing:.2em;font-style:normal;opacity:.7}
+.menu__close{position:absolute;top:18px;right:var(--gut);width:48px;height:48px;border-radius:50%;border:1.5px solid #fff;background:none;font-size:22px;cursor:pointer}
+@media (max-width:900px){.top__nav{display:none}.menu-btn{display:grid}}
+
+/* placeholder photo slots */
+.slot{position:relative;display:block;width:100%;border:0;padding:0;cursor:pointer;overflow:hidden;background:linear-gradient(155deg,#16244a 0%,#0c1530 55%,#0a1020 100%);color:var(--ice);isolation:isolate;text-align:left}
+.slot::before{content:"";position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 38%,rgb(30 108 255 / .85) 38.2%,rgb(30 108 255 / .85) 52%,transparent 52.2%),linear-gradient(115deg,transparent 56%,rgb(77 163 255 / .35) 56.2%,rgb(77 163 255 / .35) 59%,transparent 59.2%);z-index:-1;transition:transform 1.2s var(--ease)}
+.slot:hover::before{transform:translateX(4%)}
+.slot::after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");mix-blend-mode:overlay;pointer-events:none}
+.slot__mono{position:absolute;right:-4%;bottom:-12%;font:900 italic clamp(120px,22vw,340px)/.8 var(--display);color:transparent;-webkit-text-stroke:1.5px rgb(244 248 255 / .35);letter-spacing:-.04em;pointer-events:none}
+.slot__cap{position:absolute;left:14px;top:14px;right:14px;display:flex;justify-content:space-between;gap:10px;font:600 11px/1.3 var(--display);letter-spacing:.2em;text-transform:uppercase;color:rgb(244 248 255 / .8)}
+.slot__hint{position:absolute;left:14px;bottom:14px;right:14px;font-size:12px;line-height:1.4;color:rgb(244 248 255 / .75);max-width:30ch}
+.slot__crop{position:absolute;inset:8px;pointer-events:none;background:
+  linear-gradient(#fff,#fff) 0 0/18px 1.5px,linear-gradient(#fff,#fff) 0 0/1.5px 18px,
+  linear-gradient(#fff,#fff) 100% 0/18px 1.5px,linear-gradient(#fff,#fff) 100% 0/1.5px 18px,
+  linear-gradient(#fff,#fff) 0 100%/18px 1.5px,linear-gradient(#fff,#fff) 0 100%/1.5px 18px,
+  linear-gradient(#fff,#fff) 100% 100%/18px 1.5px,linear-gradient(#fff,#fff) 100% 100%/1.5px 18px;background-repeat:no-repeat;opacity:.55}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.slot.has-img .slot__mono,.slot.has-img .slot__hint{display:none}
+.slot.has-img .slot__cap{z-index:2;text-shadow:0 1px 8px #000}
+
+/* HERO */
+.hero{min-height:min(94svh,980px);display:grid;align-items:end;padding:clamp(20px,4vw,48px) var(--gut) clamp(28px,4vw,56px);overflow:hidden;margin-top:-80px;padding-top:110px}
+.hero__bg{position:absolute;inset:0;z-index:0;background:
+  radial-gradient(60% 70% at 78% 30%,rgb(30 108 255 / .42),transparent 70%),
+  radial-gradient(40% 40% at 10% 90%,rgb(77 163 255 / .16),transparent 70%),
+  repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgb(184 194 209 / .07) calc(10% - 1px) 10%),var(--navy)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:.9}
+.hero__num{position:absolute;z-index:1;right:1vw;top:9%;font:900 italic min(44vw,78svh)/.74 var(--display);color:transparent;-webkit-text-stroke:2px rgb(77 163 255 / .5);letter-spacing:-.05em;pointer-events:none;will-change:transform}
+.hero__photo{position:absolute;z-index:2;right:clamp(18px,9vw,170px);bottom:clamp(30px,5vw,64px);width:min(30vw,400px);will-change:transform}
+.hero__photo .slot__cap{left:16%}
+.hero__photo .slot{aspect-ratio:3/4.3;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%,0 9%)}
+.hero__copy{position:relative;z-index:3;display:grid;gap:clamp(16px,2.2vw,28px);max-width:100%}
+.hero h1{font-size:clamp(84px,17.5vw,300px);line-height:.76}
+.hero h1 .ln{display:block;overflow:hidden;padding:.08em .06em .02em 0;margin-bottom:-.04em;will-change:transform}
+.hero h1 .ln>span{display:inline-block}
+.hero h1 .ln:nth-child(2){padding-left:.5em}
+.hero__sub{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.hero__tagline{font:800 italic clamp(22px,2.6vw,38px)/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.hero__tagline em{font-style:inherit;color:var(--glow)}
+.hero__cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero__route{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+.hero__route path{fill:none;stroke:var(--glow);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 8px var(--blue))}
+.js .hero__route path{animation:draw 2.2s .5s var(--ease) forwards}
+.no-js .hero__route path{stroke-dashoffset:0}
+@keyframes draw{to{stroke-dashoffset:0}}
+.js .hero h1 .ln>span{animation:rise 1.1s var(--ease) both}
+.js .hero h1 .ln:nth-child(2)>span{animation-delay:.14s}
+.js .hero__copy>*:not(h1){animation:fadeup .9s .55s var(--ease) both}
+.js .hero__copy>.hero__cta{animation-delay:.72s}
+.js .hero__photo{animation:photoin 1.3s .25s var(--ease) both}
+.js .hero__num{animation:numin 1.6s var(--ease) both}
+@keyframes rise{from{transform:translateY(105%) skewY(6deg)}to{transform:none}}
+@keyframes fadeup{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes photoin{from{clip-path:inset(100% 0 0 0);transform:translateY(40px)}to{clip-path:inset(0);transform:none}}
+@keyframes numin{from{opacity:0;transform:translateX(12%)}to{opacity:1;transform:none}}
+@media (max-width:760px){
+  .hero{min-height:0;padding-top:96px}
+  .hero__photo{position:relative;right:auto;bottom:auto;width:70%;margin:0 0 14px auto;grid-row:1}
+  .hero__num{font-size:92vw;top:6%}
+  .hero h1 .ln:nth-child(2){padding-left:.12em}
+}
+
+/* ticker */
+.ticker{background:var(--blue);color:#fff;overflow:hidden;padding:14px 0;position:relative;z-index:4;transform:rotate(-1.2deg) scale(1.02);margin-block:-10px}
+.ticker__track{display:flex;gap:0;width:max-content;animation:tick 28s linear infinite}
+.ticker span{font:800 italic clamp(20px,2.4vw,32px)/1 var(--display);text-transform:uppercase;letter-spacing:.06em;padding-right:1.4em;white-space:nowrap}
+.ticker span::after{content:"✕";margin-left:1.4em;font-style:normal;opacity:.6;font-size:.7em}
+@keyframes tick{to{transform:translateX(-50%)}}
+
+/* stat band */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.stat{padding:clamp(18px,2.4vw,34px);border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;gap:10px;align-content:start;position:relative;overflow:hidden;transition:background .4s}
+.stat:hover{background:rgb(30 108 255 / .12)}
+.stat__n{font:900 italic clamp(64px,8.4vw,132px)/.8 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat__n sup{font-size:.36em;color:var(--glow);vertical-align:top;margin-right:.08em;font-style:normal}
+.stat__l{font:600 15px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase;color:#fff}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* PLAYBOOK (chapter index) */
+.playbook{background:#060a15}
+.playbook__stage{padding-block:clamp(56px,8vw,96px);overflow:hidden}
+.playbook__head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+.playbook__track{display:flex;gap:clamp(16px,2.4vw,36px);padding:10px var(--gut) 26px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--blue) transparent}
+.play{flex:0 0 auto;width:min(76vw,370px);aspect-ratio:4/5.5;scroll-snap-align:center;position:relative;display:grid;grid-template-rows:auto 1fr auto;padding:20px;text-decoration:none;background:var(--navy-2);border:1px solid var(--line);overflow:hidden;transition:transform .6s var(--ease),box-shadow .6s var(--ease);min-width:0}
+.play:hover,.play:focus-visible{transform:translateY(-12px) rotate(-1.2deg);box-shadow:0 30px 70px -20px rgb(30 108 255 / .7)}
+.play:nth-child(even){margin-top:clamp(0px,5vw,64px)}
+.play__top{display:flex;justify-content:space-between;font:600 12px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--silver)}
+.play__dia{width:100%;height:100%;align-self:center}
+.play__dia .o{fill:none;stroke:currentColor;stroke-width:1.5;opacity:.5}
+.play__dia .x{stroke:currentColor;stroke-width:1.5;opacity:.35}
+.play__dia .me{fill:var(--rc,var(--glow));stroke:none}
+.play__dia .rt{fill:none;stroke:var(--rc,var(--glow));stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0;filter:drop-shadow(0 0 6px var(--rc,var(--blue)))}
+.play:hover .rt,.play:focus-visible .rt{animation:draw 1s var(--ease) both;stroke-dashoffset:1}
+.play__dia .los{stroke:currentColor;stroke-dasharray:3 5;opacity:.3}
+.play__name{font:900 italic clamp(48px,6vw,78px)/.82 var(--display);text-transform:uppercase}
+.play__sub{font:600 13px/1.3 var(--display);letter-spacing:.2em;text-transform:uppercase;margin-top:10px;color:var(--silver);display:flex;justify-content:space-between;gap:10px}
+.play--blue{background:var(--blue);color:#fff;--rc:#fff;border-color:transparent}
+.play--blue .play__top,.play--blue .play__sub{color:#dbe8ff}
+.play--ice{background:var(--ice);color:var(--ink);--rc:var(--blue)}
+.play--ice .play__top,.play--ice .play__sub{color:#3b4763}
+.play--stub{background:var(--navy-2);border:1.5px dashed rgb(184 194 209 / .45)}
+.playbook__count{font:600 14px/1 var(--display);letter-spacing:.2em;color:var(--silver)}
+.playbook__bar{height:2px;background:var(--line);margin:0 var(--gut);position:relative}
+.playbook__bar i{position:absolute;inset:0;background:var(--glow);transform-origin:left;transform:scaleX(0);box-shadow:0 0 12px var(--blue)}
+/* pinned variant, enabled by JS on wide screens */
+.playbook.pinned .playbook__stage{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:76px 20px}
+.playbook.pinned .playbook__track{overflow:visible;scroll-snap-type:none;will-change:transform;padding-bottom:40px}
+.playbook.pinned .play{width:min(40svh,400px)}
+.playbook.pinned .play__name{font-size:clamp(34px,5.6svh,70px)}
+
+/* PARTNERS */
+.paths{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1.5px solid var(--ink)}
+.path{padding:clamp(22px,2.6vw,40px);display:grid;gap:16px;align-content:start;border-right:1.5px solid var(--ink);position:relative;overflow:hidden;transition:color .45s}
+.path:last-child{border-right:0}
+.path::before{content:"";position:absolute;inset:0;background:var(--blue);transform:translateY(101%);transition:transform .55s var(--ease);z-index:0}
+.path:hover::before,.path:focus-within::before{transform:none}
+.path:hover,.path:focus-within{color:#fff}
+.path>*{position:relative;z-index:1}
+.path__no{font:600 13px/1 var(--display);letter-spacing:.22em}
+.path__name{font:900 italic clamp(44px,5.2vw,84px)/.84 var(--display);text-transform:uppercase}
+.path ul{display:grid;gap:8px;font-size:15px}
+.path li{padding-left:22px;position:relative}
+.path li::before{content:"";position:absolute;left:0;top:.62em;width:12px;height:2px;background:currentColor}
+.path__price{font:800 24px/1 var(--display);letter-spacing:.04em;min-height:1.2em}
+.path__price small{display:block;font:400 12px/1.4 var(--body);letter-spacing:0;margin-top:6px;opacity:.8}
+.pricebar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:14px}
+.switch input{appearance:none;width:44px;height:24px;border-radius:99px;background:#c3cde0;position:relative;cursor:pointer;transition:background .25s;margin:0}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .3s var(--ease)}
+.switch input:checked{background:var(--blue)}
+.switch input:checked::after{transform:translateX(20px)}
+@media (max-width:900px){.paths{grid-template-columns:1fr}.path{border-right:0;border-bottom:1.5px solid var(--ink)}.path:last-child{border-bottom:0}}
+
+.kit{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgb(10 16 32 / .16);border:1px solid rgb(10 16 32 / .16);margin-top:clamp(40px,6vw,80px)}
+.kit>div{background:var(--ice);padding:22px;display:grid;gap:8px;align-content:start}
+.kit b{font:900 italic clamp(40px,4.6vw,68px)/.85 var(--display);font-variant-numeric:tabular-nums}
+.kit .pend{color:transparent;-webkit-text-stroke:1.5px #7c89a3}
+.kit span{font:600 13px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase}
+.kit small{font-size:12px;color:#55617a;line-height:1.4}
+@media (max-width:900px){.kit{grid-template-columns:repeat(2,1fr)}}
+
+/* STUDIO */
+.studio{background:var(--navy);color:var(--ice);color-scheme:dark}
+.studio__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,5vw,80px);align-items:start}
+.studio__form{display:grid;gap:26px}
+.field{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}
+.field>label,.field>legend{font:600 13px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--silver);padding:0;margin-bottom:10px}
+.field>label{margin:0}
+.inp{width:100%;background:transparent;border:0;border-bottom:2px solid var(--line);padding:10px 0;font:800 italic clamp(30px,3.6vw,52px)/1.1 var(--display);text-transform:uppercase;color:#fff;border-radius:0}
+.inp:focus{outline:0;border-color:var(--glow)}
+.inp--sm{font:500 16px/1.4 var(--body);text-transform:none;font-style:normal;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.light .inp--sm{border-color:rgb(10 16 32 / .25);color:var(--ink);background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.chip span{display:block;padding:10px 16px;border:1.5px solid var(--line);border-radius:99px;font:600 15px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;transition:all .25s var(--ease)}
+.chip input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip input:focus-visible+span{outline:3px solid var(--glow);outline-offset:2px}
+.chip:hover span{border-color:var(--glow)}
+.sw{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sw button{width:38px;height:38px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 2px var(--navy);transition:transform .25s var(--ease)}
+.sw button:hover{transform:scale(1.15)}
+.sw button[aria-pressed="true"]{border-color:#fff}
+.sw input[type=color]{width:46px;height:42px;border:1.5px solid var(--line);border-radius:10px;background:none;padding:3px;cursor:pointer}
+.sw label{font-size:13px;color:var(--silver)}
+.studio__stage{position:sticky;top:96px;display:grid;gap:14px;perspective:1400px}
+.poster{--rx:0deg;--ry:0deg;--gx:50%;--gy:30%;position:relative;aspect-ratio:4/5;width:100%;max-width:560px;margin-inline:auto;background:var(--navy-2);overflow:hidden;transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .5s var(--ease),aspect-ratio .5s var(--ease),max-width .5s var(--ease);box-shadow:0 50px 100px -40px #000,0 0 0 1px var(--line);container-type:inline-size}
+.poster[data-fmt="story"]{aspect-ratio:9/16;max-width:380px}
+.poster__split{position:absolute;inset:0;background:var(--bc);clip-path:polygon(0 58%,0 58%,100% 30%,100% 30%,100% 100%,0 100%);transition:background .5s,clip-path .8s var(--ease)}
+.poster[data-path="community"] .poster__split{clip-path:polygon(0 0,44% 0,56% 60%,100% 60%,100% 100%,0 100%)}
+.poster[data-path="ambassador"] .poster__split{clip-path:polygon(0 64%,0 64%,100% 64%,100% 64%,100% 100%,0 100%)}
+.poster__beam{position:absolute;inset:-10%;background:linear-gradient(118deg,transparent 46%,var(--blue) 46.2%,var(--blue) 55%,transparent 55.2%);mix-blend-mode:screen;opacity:.9}
+.poster__grain{position:absolute;inset:0;background:radial-gradient(circle at var(--gx) var(--gy),rgb(255 255 255 / .28),transparent 45%);mix-blend-mode:overlay;pointer-events:none}
+.poster__flag{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:3cqw 4cqw;font:600 2.3cqw/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:#fff;background:rgb(6 10 21 / .82);z-index:3}
+.poster__xb{position:absolute;left:4cqw;top:9cqw;font:900 italic 46cqw/.76 var(--display);letter-spacing:-.04em;color:#fff;z-index:2}
+.poster__xb i{color:var(--glow);font-style:inherit}
+.poster__x{position:absolute;right:6cqw;top:16cqw;font:600 15cqw/1 var(--display);color:var(--bc);z-index:2;transition:color .5s}
+.poster__brandwrap{position:absolute;left:4cqw;right:4cqw;bottom:21cqw;z-index:2;overflow:hidden}
+.poster__brand{font:900 italic 30cqw/.8 var(--display);text-transform:uppercase;color:var(--bc-ink);white-space:nowrap;transform-origin:left bottom;display:inline-block;letter-spacing:-.02em;transition:color .5s}
+.poster__meta{position:absolute;left:4cqw;right:4cqw;bottom:4cqw;z-index:2;display:grid;grid-template-columns:auto 1fr;gap:1.5cqw 4cqw;align-items:end;color:var(--bc-ink);transition:color .5s}
+.poster__path{font:800 5cqw/1 var(--display);text-transform:uppercase;letter-spacing:.08em}
+.poster__list{font:600 2.7cqw/1.35 var(--display);letter-spacing:.14em;text-transform:uppercase;text-align:right}
+.poster__slot{position:absolute;right:0;top:26%;width:46%;height:46%;z-index:1;border:1px dashed rgb(255 255 255 / .55);display:grid;place-items:center;text-align:center;font:600 2.2cqw/1.4 var(--display);letter-spacing:.2em;text-transform:uppercase;color:rgb(255 255 255 / .8);padding:3cqw;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.poster[data-path="community"] .poster__slot{top:10%;height:60%}
+.fmt{display:flex;gap:8px;justify-content:center}
+@media (max-width:900px){.studio__grid{grid-template-columns:1fr}.studio__stage{position:static;order:-1}}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:clamp(48px,7vw,96px)}
+.rules li{background:var(--navy);padding:22px;display:grid;gap:8px;grid-template-columns:auto 1fr;align-items:start;font-size:15px}
+.rules li b{font:900 italic 30px/.9 var(--display);color:var(--glow)}
+@media (max-width:900px){.rules{grid-template-columns:1fr}}
+
+/* ABOUT */
+.about__grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,6vw,96px);align-items:start}
+.about__photo{position:relative}
+.about__photo .slot{aspect-ratio:4/5}
+.about__badge{position:absolute;left:-14px;bottom:-22px;background:var(--blue);color:#fff;padding:16px 20px;font:900 italic 44px/.85 var(--display);text-transform:uppercase;transform:rotate(-4deg)}
+.about__badge small{display:block;font:600 12px/1.3 var(--display);font-style:normal;letter-spacing:.2em;margin-top:6px}
+.facts{display:grid;border-top:1.5px solid var(--ink);margin-top:28px}
+.facts>div{display:grid;grid-template-columns:minmax(110px,.4fr) 1fr;gap:16px;padding:14px 0;border-bottom:1px solid rgb(10 16 32 / .18);align-items:baseline}
+.facts dt{font:600 13px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;color:#55617a}
+.facts dd{font:800 clamp(20px,2vw,26px)/1.15 var(--display);text-transform:uppercase}
+.facts dd small{display:block;font:400 12px/1.4 var(--body);text-transform:none;color:#55617a;margin-top:3px}
+.facts .pending dd{color:#7c89a3}
+.track{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}
+.track div{border:1.5px solid var(--ink);padding:16px;display:grid;gap:6px}
+.track b{font:900 italic clamp(34px,3.6vw,52px)/.85 var(--display)}
+.track span{font:600 12px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase}
+.voice{margin-top:32px;border-left:4px solid var(--blue);padding:6px 0 6px 20px;font:800 italic clamp(22px,2.4vw,32px)/1.1 var(--display);text-transform:uppercase;color:#7c89a3}
+.voice small{display:block;font:400 13px/1.5 var(--body);text-transform:none;font-style:normal;margin-top:8px;color:#55617a}
+@media (max-width:900px){.about__grid{grid-template-columns:1fr}}
+
+/* FOOTBALL */
+.fb__bigline{font-size:clamp(70px,15vw,250px);white-space:nowrap;will-change:transform}
+.tl{position:relative;margin-top:clamp(40px,6vw,90px);display:grid;gap:clamp(40px,6vw,84px)}
+.tl__svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.tl__svg path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.tl__svg .base{stroke:var(--line)}
+.tl__svg .live{stroke:var(--glow);filter:drop-shadow(0 0 8px var(--blue))}
+.tl__ball{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgb(77 163 255 / .35),0 0 26px 6px var(--blue);transform:translate(-50%,-50%);left:0;top:0;z-index:2}
+.tl__item{display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(60px,10vw,160px);align-items:start;position:relative}
+.tl__node{position:absolute;left:50%;top:6px;width:14px;height:14px;transform:translate(-50%,0) rotate(45deg);background:var(--navy);border:2px solid var(--silver);transition:all .4s var(--ease);z-index:1}
+.tl__item.on .tl__node{background:var(--glow);border-color:#fff;box-shadow:0 0 18px var(--blue)}
+.tl__card{display:grid;gap:10px;max-width:46ch}
+.tl__item:nth-child(odd) .tl__card{grid-column:1;justify-self:end;text-align:right}
+.tl__item:nth-child(even) .tl__card{grid-column:2}
+.tl__date{font:900 italic clamp(40px,5vw,76px)/.82 var(--display);color:transparent;-webkit-text-stroke:1.5px var(--glow);transition:color .5s}
+.tl__item.on .tl__date{color:#fff;-webkit-text-stroke-color:transparent}
+.tl__card p{color:var(--silver);font-size:15px}
+.statline{display:inline-flex;gap:18px;flex-wrap:wrap}
+.tl__item:nth-child(odd) .statline{justify-content:flex-end}
+.statline b{font:900 italic 38px/.9 var(--display);color:#fff;display:block}
+.statline span{font:600 11px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--silver)}
+@media (max-width:760px){
+  .tl__item{grid-template-columns:1fr;padding-left:34px}
+  .tl__item .tl__card{grid-column:1!important;justify-self:start!important;text-align:left!important}
+  .tl__node{left:8px}
+  .tl__item .statline{justify-content:flex-start!important}
+}
+.ranks{margin-top:clamp(56px,8vw,120px);display:grid;gap:22px}
+.ranks__grid{display:grid;grid-template-columns:minmax(90px,.5fr) repeat(3,1fr);border-top:1px solid var(--line)}
+.ranks__grid>*{padding:14px 12px 14px 0;border-bottom:1px solid var(--line);min-width:0}
+.ranks__h{font:600 12px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--silver)}
+.ranks__svc{font:800 22px/1 var(--display);text-transform:uppercase;align-self:center}
+.rk{display:grid;gap:8px}
+.rk b{font:900 italic clamp(30px,3.6vw,52px)/.85 var(--display);font-variant-numeric:tabular-nums}
+.rk b::before{content:"#";font-size:.5em;color:var(--glow);font-style:normal;vertical-align:top;margin-right:2px}
+.rk i{display:block;height:4px;background:var(--line);position:relative}
+.rk i::after{content:"";position:absolute;inset:0;background:var(--glow);transform-origin:left;transform:scaleX(var(--v));transition:transform 1.2s var(--ease)}
+.js .rk:not(.in) i::after{transform:scaleX(0)}
+.rk.best b{color:var(--glow)}
+.offers{margin-top:clamp(56px,8vw,110px);overflow:hidden;border-block:1px solid var(--line);padding-block:20px}
+.offers__track{display:flex;width:max-content;animation:tick 46s linear infinite}
+.offers span{font:900 italic clamp(40px,6vw,92px)/.9 var(--display);text-transform:uppercase;padding-right:.5em;color:transparent;-webkit-text-stroke:1.5px var(--silver);white-space:nowrap;transition:color .3s}
+.offers span:hover{color:#fff;-webkit-text-stroke-color:#fff}
+.offers:hover .offers__track{animation-play-state:paused}
+.visits{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.visits li{border:1px solid var(--line);padding:8px 12px;font:600 14px/1 var(--display);letter-spacing:.12em;text-transform:uppercase}
+.visits li small{color:var(--glow);margin-left:8px;font-size:12px}
+.film{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(40px,6vw,80px)}
+.film a{display:grid;gap:14px;padding:22px;border:1px solid var(--line);text-decoration:none;position:relative;overflow:hidden;min-height:190px;align-content:space-between;transition:border-color .3s,transform .5s var(--ease)}
+.film a::before{content:"";position:absolute;inset:0;background:var(--blue);clip-path:circle(0 at 44px 44px);transition:clip-path .7s var(--ease)}
+.film a:hover::before,.film a:focus-visible::before{clip-path:circle(150% at 44px 44px)}
+.film a>*{position:relative}
+.film__play{width:46px;height:46px;border-radius:50%;border:1.5px solid #fff;display:grid;place-items:center;font-size:14px}
+.film b{font:800 26px/1 var(--display);text-transform:uppercase;display:block}
+.film small{font-size:12px;color:var(--silver)}
+.film a:hover small{color:#fff}
+@media (max-width:900px){.film{grid-template-columns:1fr}.ranks__grid{grid-template-columns:minmax(70px,.5fr) repeat(3,1fr)}}
+
+/* MEDIA */
+.wall{display:grid;grid-template-columns:repeat(12,1fr);gap:clamp(10px,1.4vw,20px);align-items:start}
+.wall .slot{aspect-ratio:4/5}
+.wall>*:nth-child(1){grid-column:1/6}
+.wall>*:nth-child(2){grid-column:6/10;margin-top:14%}
+.wall>*:nth-child(2) .slot{aspect-ratio:1}
+.wall>*:nth-child(3){grid-column:10/13}
+.wall>*:nth-child(4){grid-column:2/6;margin-top:-10%}
+.wall>*:nth-child(4) .slot{aspect-ratio:3/2}
+.wall>*:nth-child(5){grid-column:7/13}
+.wall>*:nth-child(5) .slot{aspect-ratio:16/9}
+@media (max-width:760px){.wall>*{grid-column:span 6!important;margin-top:0!important}.wall>*:nth-child(5){grid-column:span 12!important}}
+.loader{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:28px;padding:18px;border:1.5px dashed rgb(10 16 32 / .35)}
+.press{margin-top:clamp(48px,7vw,96px);border-top:1.5px solid var(--ink)}
+.press a{display:grid;grid-template-columns:minmax(80px,.22fr) 1fr auto;gap:16px;align-items:baseline;padding:20px 0;border-bottom:1px solid rgb(10 16 32 / .18);text-decoration:none;position:relative;transition:padding .45s var(--ease),color .3s}
+.press a::before{content:"";position:absolute;inset:0;background:var(--blue);transform:scaleY(0);transform-origin:bottom;transition:transform .4s var(--ease);z-index:0}
+.press a:hover::before,.press a:focus-visible::before{transform:none}
+.press a:hover,.press a:focus-visible{color:#fff;padding-inline:18px}
+.press a>*{position:relative;z-index:1}
+.press small{font:600 13px/1.2 var(--display);letter-spacing:.2em;text-transform:uppercase}
+.press b{font:800 clamp(20px,2.4vw,34px)/1.05 var(--display);text-transform:uppercase}
+.social{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+@media (max-width:600px){.press a{grid-template-columns:1fr auto}.press small{grid-column:1/-1}}
+
+/* CONNECT */
+.connect{background:var(--blue);color:#fff;color-scheme:dark;overflow:hidden}
+.connect .out{-webkit-text-stroke-color:#fff}
+.connect__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:start}
+.card{background:var(--ice);color:var(--ink);padding:clamp(20px,3vw,38px);display:grid;gap:16px;color-scheme:light}
+.card label{font:600 13px/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:#3b4763;display:grid;gap:8px}
+.card .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card textarea{min-height:92px;resize:vertical}
+.card .brief{min-height:240px}
+.brief{width:100%;min-height:260px;background:#060a15;color:#cfe0ff;border:0;padding:16px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;border-radius:0;resize:vertical}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.status{font-size:13px;font-weight:600;color:#1d4fbf;min-height:1.4em}
+.steps{display:grid;gap:14px;margin-top:28px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:baseline;font-size:16px}
+.steps li::before{counter-increment:s;content:"0" counter(s);font:900 italic 30px/.9 var(--display)}
+@media (max-width:900px){.connect__grid{grid-template-columns:1fr}.card .row{grid-template-columns:1fr}}
+
+footer{background:#060a15;padding:clamp(48px,7vw,96px) 0 28px}
+.foot__big{font-size:clamp(90px,24vw,400px);line-height:.72;white-space:nowrap;color:transparent;-webkit-text-stroke:1.5px rgb(77 163 255 / .5);margin-bottom:36px}
+.foot__grid{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
+.foot__grid p{font-size:12.5px;color:#8d99ad;max-width:74ch;line-height:1.55}
+
+/* chapter HUD */
+.hud{position:fixed;left:var(--gut);bottom:18px;z-index:40;font:600 12px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:#fff;mix-blend-mode:difference;display:flex;gap:12px;align-items:center;pointer-events:none}
+.hud i{display:block;width:64px;height:2px;background:rgb(255 255 255 / .3);position:relative}
+.hud i::after{content:"";position:absolute;inset:0;background:#fff;transform-origin:left;transform:scaleX(var(--p,0))}
+@media (max-width:760px){.hud{display:none}}
+
+/* scroll reveals: only armed when JS is running */
+.js .rv{opacity:0;transform:translateY(34px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+.js .rv.in{opacity:1;transform:none}
+.js .wipe>.slot{clip-path:inset(0 100% 0 0);transition:clip-path 1.2s var(--ease);transition-delay:var(--d,0s)}
+.js .wipe.in>.slot{clip-path:inset(0)}
+.js .lines .l{display:block;overflow:hidden;padding-top:.08em;margin-top:-.08em}
+.js .lines .l>span{display:inline-block;transform:translateY(110%) skewY(5deg);transition:transform 1s var(--ease);transition-delay:calc(var(--i,0)*.09s)}
+.js .lines.in .l>span{transform:none}
+.lines .l{display:block}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .ticker__track,.offers__track{animation:none!important;flex-wrap:wrap;width:auto}
+  .js .rv,.js .wipe>.slot,.js .lines .l>span{opacity:1;transform:none;clip-path:none}
+  .hero__route path{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.className='js';</script>
+
+<p class="preview"><b>Private concept.</b> Unofficial prototype for athlete and guardian review. Not published, not approved, no partnerships implied.</p>
+
+<header class="top" id="top">
+  <a class="mark" href="#home" aria-label="XB, back to top"><b>X<span>B</span></b></a>
+  <nav class="top__nav" aria-label="Chapters">
+    <a href="#partners">Partners</a><a href="#about">About</a><a href="#football">Football</a><a href="#media">Media</a><a href="#contact">Connect</a>
+  </nav>
+  <div class="top__right">
+    <a class="btn btn--sm" href="#studio">Partner <i>→</i></a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="menu" aria-expanded="false"><span></span></button>
+  </div>
+</header>
+
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu">
+  <button class="menu__close" id="menuClose" type="button" aria-label="Close menu">✕</button>
+  <a href="#partners"><small>01</small>Partners</a>
+  <a href="#about"><small>02</small>About</a>
+  <a href="#football"><small>03</small>Football</a>
+  <a href="#media"><small>04</small>Media</a>
+  <a href="#contact"><small>05</small>Connect</a>
+</div>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="home" aria-label="Xévien Brinson">
+  <div class="hero__bg"></div>
+  <canvas id="dust" aria-hidden="true"></canvas>
+  <svg class="hero__route" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M-20,560 L330,560 L330,300 L760,70 L1020,70"/></svg>
+  <div class="hero__num" data-par="-.18" aria-hidden="true">28</div>
+  <div class="hero__photo" data-par=".1">
+    <button class="slot" type="button" data-slot="Hero portrait" aria-label="Add a photo to the hero portrait slot">
+      <span class="slot__cap"><span>Slot 01 · Hero portrait</span><span>3:4</span></span>
+      <span class="slot__mono" aria-hidden="true">XB</span>
+      <span class="slot__hint">Design placeholder. A rights-cleared portrait in neutral clothing goes here.</span>
+      <span class="slot__crop" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="hero__copy">
+    <div class="hero__sub"><span class="tag">Class of 2028</span><span class="tag tag--ghost">Tight end · Stone Mountain, Georgia</span></div>
+    <h1 class="d" aria-label="Xévien Brinson">
+      <span class="ln" data-split="-1"><span>Xévien</span></span>
+      <span class="ln" data-split="1"><span class="out">Brinson</span></span>
+    </h1>
+    <p class="hero__tagline">Built for <em>what’s next.</em></p>
+    <div class="hero__cta">
+      <a class="btn" href="#studio">Design a partnership <i>→</i></a>
+      <a class="btn btn--ghost" href="#football">See the path <i>↓</i></a>
+    </div>
+  </div>
+</section>
+
+<div class="ticker" aria-hidden="true"><div class="ticker__track" id="ticker"></div></div>
+
+<!-- VERIFIED NUMBERS -->
+<section class="sec" aria-labelledby="num-t">
+  <div class="wrap">
+    <div class="sec__head">
+      <span class="tag tag--ghost rv">The numbers · snapshot Dec 8, 2026</span>
+      <h2 class="d h2 lines" id="num-t"><span class="l"><span>Four stars.</span></span><span class="l"><span class="out">Four services.</span></span></h2>
+    </div>
+    <div class="stats">
+      <div class="stat rv"><div class="stat__n"><span data-count="4">4</span><sup>★</sup></div><div class="stat__l">Star prospect</div><p class="src">Rivals industry rating</p></div>
+      <div class="stat rv" style="--d:.08s"><div class="stat__n"><span data-count="92.35" data-dec="2">92.35</span></div><div class="stat__l">Industry score</div><p class="src">Rivals industry comparison</p></div>
+      <div class="stat rv" style="--d:.16s"><div class="stat__n"><sup>#</sup><span data-count="1">1</span></div><div class="stat__l">Tight end, 2028</div><p class="src">ESPN, via Rivals comparison</p></div>
+      <div class="stat rv" style="--d:.24s"><div class="stat__n"><span data-count="30">30</span><sup>+</sup></div><div class="stat__l">Reported offers</div><p class="src">AJC, July 2026. Not family-verified.</p></div>
+    </div>
+    <p class="note" style="margin-top:16px">Rankings move. Every figure on this page carries its source and date, and gets rechecked before anything goes public.</p>
+  </div>
+</section>
+
+<!-- PLAYBOOK -->
+<section class="playbook" id="explore" aria-labelledby="pb-t">
+  <div class="playbook__stage">
+    <div class="wrap playbook__head">
+      <div>
+        <span class="tag">The playbook</span>
+        <h2 class="d" id="pb-t" style="font-size:clamp(44px,6.5vw,104px);margin-top:14px">Five routes. <span class="out">One athlete.</span></h2>
+      </div>
+      <p class="playbook__count" aria-hidden="true"><span id="pbCount">01</span> / 05</p>
+    </div>
+    <div class="playbook__track" id="pbTrack" tabindex="0" aria-label="Chapters, scroll sideways">
+      <a class="play play--blue" href="#partners" data-route="M140,110 L140,75 L40,40"><span class="play__top"><span>Play 01</span><span>Route · Y-Cross</span></span><span class="play__dia"></span><span><span class="play__name">Partners</span><span class="play__sub"><span>Content · Community · Ambassador</span><span>→</span></span></span></a>
+      <a class="play play--ice" href="#about" data-route="M140,110 L140,70 L172,70"><span class="play__top"><span>Play 02</span><span>Route · Stick</span></span><span class="play__dia"></span><span><span class="play__name">About</span><span class="play__sub"><span>Stone Mountain, GA</span><span>→</span></span></span></a>
+      <a class="play" href="#football" data-route="M140,110 L140,18"><span class="play__top"><span>Play 03</span><span>Route · Seam</span></span><span class="play__dia"></span><span><span class="play__name">Football</span><span class="play__sub"><span>Tight end · 2028</span><span>→</span></span></span></a>
+      <a class="play play--ice" href="#media" data-route="M140,110 L140,58 L184,20"><span class="play__top"><span>Play 04</span><span>Route · Corner</span></span><span class="play__dia"></span><span><span class="play__name">Media</span><span class="play__sub"><span>Film · Press · Social</span><span>→</span></span></span></a>
+      <a class="play play--stub" href="#contact" data-route="M140,110 L152,94 L192,94"><span class="play__top"><span>Play 05</span><span>Route · Flat</span></span><span class="play__dia"></span><span><span class="play__name">Connect</span><span class="play__sub"><span>Parent-managed inquiries</span><span>→</span></span></span></a>
+    </div>
+    <div class="playbook__bar" aria-hidden="true"><i id="pbBar"></i></div>
+  </div>
+</section>
+
+<!-- PARTNERS -->
+<section class="sec light" id="partners" aria-labelledby="pt-t">
+  <div class="wrap">
+    <div class="sec__head">
+      <span class="tag rv">01 · Partners</span>
+      <h2 class="d h2 lines" id="pt-t"><span class="l"><span>Three ways</span></span><span class="l"><span class="out">to run with XB.</span></span></h2>
+      <p class="lede rv">Local businesses get a rising Georgia athlete, original content and a family that treats your brand like its own name. Pick a lane, then build your campaign below.</p>
+    </div>
+    <div class="paths rv">
+      <article class="path" tabindex="0"><span class="path__no">Lane A</span><h3 class="path__name">Content</h3><ul><li>Short video made for your product</li><li>Instagram and X posts</li><li>Story sets with your link</li></ul><p class="path__price" data-price="$250 to $400"><small>One-time activation</small></p></article>
+      <article class="path" tabindex="0"><span class="path__no">Lane B</span><h3 class="path__name">Community</h3><ul><li>In-store or event appearance</li><li>Youth clinic or giveaway day</li><li>Recap video and results report</li></ul><p class="path__price" data-price="$1,000 to $1,500"><small>90-day community partnership</small></p></article>
+      <article class="path" tabindex="0"><span class="path__no">Lane C</span><h3 class="path__name">Ambassador</h3><ul><li>Season-long content series</li><li>Scheduled appearances</li><li>Product seeding and monthly reporting</li></ul><p class="path__price" data-price="$4,000 to $6,000"><small>Annual signature partnership. Opens after results are proven.</small></p></article>
+    </div>
+    <div class="pricebar">
+      <label class="switch"><input type="checkbox" id="priceToggle"> Show working price ranges</label>
+      <span class="note">Family review only. These are untested hypotheses. Nothing has been sold and no public pricing is set.</span>
+    </div>
+
+    <div class="kit rv" aria-label="Media kit">
+      <div><b>~5K</b><span>Combined followers</span><small>Instagram and X, @xe_2fye. Observed estimate, not verified reach.</small></div>
+      <div><b class="pend">00K</b><span>90-day reach</span><small>Pending family-approved platform analytics.</small></div>
+      <div><b class="pend">0.0%</b><span>Engagement rate</span><small>Pending a 20-post audit per platform.</small></div>
+      <div><b class="pend">ATL</b><span>Audience region</span><small>Pending aggregate audience data. No individual follower data is ever collected.</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- STUDIO -->
+<section class="sec studio" id="studio" aria-labelledby="st-t">
+  <div class="wrap">
+    <div class="sec__head">
+      <span class="tag rv">Partnership studio</span>
+      <h2 class="d h2 lines" id="st-t"><span class="l"><span>See your brand</span></span><span class="l"><span class="out">next to XB.</span></span></h2>
+      <p class="lede rv">Type your name, pick a lane and a color. The poster updates as you go. When it looks right, send the concept to the family as a campaign brief.</p>
+    </div>
+    <div class="studio__grid">
+      <form class="studio__form" id="studioForm" autocomplete="off">
+        <div class="field"><label for="sBrand">Your brand</label><input class="inp" id="sBrand" type="text" maxlength="24" value="Your Brand" autocomplete="off"></div>
+        <fieldset class="field"><legend>Lane</legend><div class="chips">
+          <label class="chip"><input type="radio" name="lane" id="laneContent" value="content" checked><span>Content</span></label>
+          <label class="chip"><input type="radio" name="lane" id="laneCommunity" value="community"><span>Community</span></label>
+          <label class="chip"><input type="radio" name="lane" id="laneAmbassador" value="ambassador"><span>Ambassador</span></label>
+        </div></fieldset>
+        <fieldset class="field"><legend>Deliverables</legend><div class="chips" id="delivs">
+          <label class="chip"><input type="checkbox" id="dReel" value="Branded Reel" checked><span>Branded Reel</span></label>
+          <label class="chip"><input type="checkbox" id="dPost" value="Instagram post" checked><span>Instagram post</span></label>
+          <label class="chip"><input type="checkbox" id="dStory" value="Story set"><span>Story set</span></label>
+          <label class="chip"><input type="checkbox" id="dX" value="X post"><span>X post</span></label>
+          <label class="chip"><input type="checkbox" id="dAppear" value="Local appearance"><span>Local appearance</span></label>
+          <label class="chip"><input type="checkbox" id="dClinic" value="Youth clinic day"><span>Youth clinic day</span></label>
+          <label class="chip"><input type="checkbox" id="dReport" value="Results report" checked><span>Results report</span></label>
+        </div></fieldset>
+        <div class="field"><label for="sColor">Campaign color</label>
+          <div class="sw" id="swatches">
+            <button type="button" style="--c:#FF5A1F" data-c="#FF5A1F" aria-label="Orange" aria-pressed="true"></button>
+            <button type="button" style="--c:#FFD23F" data-c="#FFD23F" aria-label="Yellow" aria-pressed="false"></button>
+            <button type="button" style="--c:#19C37D" data-c="#19C37D" aria-label="Green" aria-pressed="false"></button>
+            <button type="button" style="--c:#E5173F" data-c="#E5173F" aria-label="Red" aria-pressed="false"></button>
+            <button type="button" style="--c:#F4F8FF" data-c="#F4F8FF" aria-label="White" aria-pressed="false"></button>
+            <button type="button" style="--c:#111111" data-c="#111111" aria-label="Black" aria-pressed="false"></button>
+            <input type="color" id="sColor" value="#ff5a1f" aria-label="Custom campaign color">
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn" href="#contact" id="toBrief">Send this concept <i>→</i></a>
+          <span class="note">Nothing sends yet. You preview a brief first.</span>
+        </div>
+      </form>
+      <div class="studio__stage">
+        <div class="poster" id="poster" data-fmt="poster" data-path="content" role="img" aria-label="Concept poster pairing XB with your brand">
+          <div class="poster__split"></div><div class="poster__beam"></div>
+          <div class="poster__flag"><span>Concept art</span><span>Not an endorsement</span></div>
+          <div class="poster__xb">X<i>B</i></div>
+          <div class="poster__x">×</div>
+          <div class="poster__slot">Athlete photo<br>after rights<br>and approval</div>
+          <div class="poster__brandwrap"><span class="poster__brand" id="pBrand">Your Brand</span></div>
+          <div class="poster__meta"><span class="poster__path" id="pPath">Content</span><span class="poster__list" id="pList"></span></div>
+          <div class="poster__grain"></div>
+        </div>
+        <div class="fmt chips" role="group" aria-label="Poster format">
+          <label class="chip"><input type="radio" name="fmt" id="fmtPoster" value="poster" checked><span>Feed 4:5</span></label>
+          <label class="chip"><input type="radio" name="fmt" id="fmtStory" value="story"><span>Story 9:16</span></label>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="h3 rv" style="margin-top:clamp(56px,8vw,110px)">The rules we play by</h3>
+    <ul class="rules rv">
+      <li><b>01</b><span>Pay is never tied to stats, wins or rankings.</span></li>
+      <li><b>02</b><span>No school uniforms, logos or mascots in partner content.</span></li>
+      <li><b>03</b><span>No shoots on school property.</span></li>
+      <li><b>04</b><span>No deal is ever a reason to enroll or transfer.</span></li>
+      <li><b>05</b><span>No money from collectives or NIL clubs.</span></li>
+      <li><b>06</b><span>The school hears about every signed agreement within seven days.</span></li>
+    </ul>
+    <p class="note" style="margin-top:14px">Summary of <a href="https://www.ghsa.net/node/15765" target="_blank" rel="noopener">GHSA Appendix N</a> as researched in December 2026. This is education, not legal advice. The family confirms the current text with the school and qualified counsel before any agreement.</p>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="sec light" id="about" aria-labelledby="ab-t">
+  <div class="wrap about__grid">
+    <div class="about__photo wipe">
+      <button class="slot" type="button" data-slot="About portrait" aria-label="Add a photo to the about portrait slot">
+        <span class="slot__cap"><span>Slot 02 · Vertical headshot</span><span>4:5</span></span>
+        <span class="slot__mono" aria-hidden="true">28</span>
+        <span class="slot__hint">Design placeholder. Neutral clothing, off school property.</span>
+        <span class="slot__crop" aria-hidden="true"></span>
+      </button>
+      <div class="about__badge" data-par=".06">TE<small>Also lines up at WR</small></div>
+    </div>
+    <div>
+      <span class="tag rv">02 · About</span>
+      <h2 class="d h2 lines" id="ab-t" style="margin-top:20px;font-size:clamp(52px,8vw,128px)"><span class="l"><span>Stone Mountain</span></span><span class="l"><span class="out">raised.</span></span></h2>
+      <p class="lede rv" style="margin-top:22px">Xévien Brinson is a four-star tight end in the class of 2028 at Stephenson High School in Stone Mountain, Georgia. He ran track in 2025 and has lined up at tight end, receiver and outside linebacker.</p>
+      <dl class="facts rv">
+        <div><dt>Class</dt><dd>2028</dd></div>
+        <div><dt>Position</dt><dd>Tight end<small>Also wide receiver. Former outside linebacker.</small></dd></div>
+        <div><dt>School</dt><dd>Stephenson<small>Stone Mountain, Georgia. Arabia Mountain in 2024-25.</small></dd></div>
+        <div><dt>Recruitment</dt><dd>Uncommitted<small>As reported December 2026. Rechecked before any public use.</small></dd></div>
+        <div class="pending"><dt>Height / weight</dt><dd>Pending family verification<small>Public listings conflict, so we leave it out.</small></dd></div>
+      </dl>
+      <div class="track rv" aria-label="2025 track and field marks">
+        <div><b>11.90</b><span>100 meters</span></div>
+        <div><b>24.35</b><span>200 meters</span></div>
+        <div><b>5′6″</b><span>High jump</span></div>
+      </div>
+      <p class="src" style="margin-top:10px">2025 recorded marks, <a href="https://ga.milesplit.com/athletes/15743857-xevien-brinson/stats" target="_blank" rel="noopener">MileSplit</a>. Recorded results, possibly not lifetime bests.</p>
+      <p class="voice rv">His story, in his words, goes here.<small>We don’t write quotes for him. This fills in after a sit-down with Xévien and his family.</small></p>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTBALL -->
+<section class="sec" id="football" aria-labelledby="fb-t">
+  <div class="wrap">
+    <span class="tag rv">03 · Football</span>
+    <h2 class="vh" id="fb-t">Football</h2>
+  </div>
+  <div class="d fb__bigline" id="bigline" aria-hidden="true">Seam. Stick. Corner. <span class="out">Y-Cross. Flat. Seam.</span></div>
+  <div class="wrap">
+    <p class="lede rv" style="margin-top:28px">Three seasons, two schools and a recruitment that went national before his junior year. Each stop below links to its source.</p>
+
+    <ol class="tl" id="tl">
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">2024</span><h3 class="h3">Freshman year, Arabia Mountain</h3><p>First varsity film. Georgia Tech hosts him on an unofficial visit that August.</p><p class="src"><a href="https://www.on3.com/rivals/xevien-brinson-245546/" target="_blank" rel="noopener">Rivals profile</a></p></div></li>
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">2025</span><h3 class="h3">Sophomore production</h3><div class="statline"><span><b>30</b>Catches</span><span><b>469</b>Yards</span><span><b>15.6</b>Per catch</span></div><p class="src"><a href="https://www.maxpreps.com/ga/lithonia/arabia-mountain-rams/athletes/x%C3%A9vien-brinson/?careerid=lg0mgpiofes44" target="_blank" rel="noopener">MaxPreps</a>. Touchdown totals differ between sources and stay off the page until reconciled.</p></div></li>
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">Spring ’26</span><h3 class="h3">The offers stack up</h3><p>Georgia offers in April. Visits to Nebraska, Georgia Tech, Georgia and Auburn follow.</p><p class="src"><a href="https://www.on3.com/teams/georgia-bulldogs/news/xevien-brinson-thankful-for-georgia-offer/" target="_blank" rel="noopener">On3, April 28, 2026</a></p></div></li>
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">July ’26</span><h3 class="h3">Named among Georgia’s top tight ends</h3><p>The Atlanta Journal-Constitution lists him in its Georgia Power 100 and reports more than 30 offers.</p><p class="src"><a href="https://www.ajc.com/sports/2026/07/georgia-power-100-tight-ends-include-highest-rated-gisa-prospect-this-century/" target="_blank" rel="noopener">AJC, July 2026</a></p></div></li>
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">Aug ’26</span><h3 class="h3">Stephenson, and preseason all-state</h3><p>He transfers to Stephenson and makes the GPB Sports all-prospects team at tight end.</p><p class="src"><a href="https://www.gpb.org/blogs/gpb-sports-blog/2026/08/21/2026-gpb-sports-all-prospects-team" target="_blank" rel="noopener">GPB Sports, August 21, 2026</a></p></div></li>
+      <li class="tl__item"><span class="tl__node"></span><div class="tl__card"><span class="tl__date">Fall ’26</span><h3 class="h3">National attention</h3><p>Texas, Alabama and Tennessee host visits. Reporting in October says contenders are emerging and he remains uncommitted.</p><p class="src"><a href="https://www.on3.com/rivals/news/elite-2028-te-xevien-brinson-sees-contenders-emerge-decision-could-come-early" target="_blank" rel="noopener">Rivals, fall 2026</a></p></div></li>
+      <span class="tl__ball" id="tlBall" aria-hidden="true"></span>
+    </ol>
+
+    <div class="ranks">
+      <h3 class="h3 rv">Where the services have him</h3>
+      <div class="ranks__grid" id="ranks" role="table" aria-label="2028 rankings by service"></div>
+      <p class="src">Class of 2028 rankings from the <a href="https://www.on3.com/rivals/rankings/industry-comparison/football/2028/?page=1&position=te&sort-by=on3" target="_blank" rel="noopener">Rivals industry comparison</a>, snapshot December 8, 2026. A longer bar is closer to No. 1. Scales: national out of 150, tight ends out of 10, Georgia out of 20.</p>
+    </div>
+  </div>
+
+  <div class="offers" aria-label="Programs reported to have offered"><div class="offers__track" id="offers"></div></div>
+  <div class="wrap">
+    <p class="src" style="margin-top:12px">Programs reported by recruiting trackers to have offered. The list is not family-verified and no order is implied.</p>
+    <ul class="visits rv" aria-label="Unofficial visits on record">
+      <li>Georgia Tech<small>Aug 2024</small></li><li>Clemson<small>Nov 2025</small></li><li>Nebraska<small>Mar 2026</small></li><li>Georgia Tech<small>Apr 2026</small></li><li>Georgia<small>Apr 2026</small></li><li>Auburn<small>Apr + Jun 2026</small></li><li>Alabama<small>Oct 2026</small></li>
+    </ul>
+    <div class="film">
+      <a class="rv" href="https://www.on3.com/rivals/xevien-brinson-245546/videos/" target="_blank" rel="noopener"><span class="film__play">▶</span><span><b>Sophomore highlights</b><small>Posted March 30, 2026 · Rivals ↗</small></span></a>
+      <a class="rv" style="--d:.08s" href="https://www.hudl.com/profile/22336911/X%C3%A9vien-Brinson" target="_blank" rel="noopener"><span class="film__play">▶</span><span><b>Full film</b><small>Hudl athlete profile ↗</small></span></a>
+      <a class="rv" style="--d:.16s" href="https://www.youtube.com/watch?v=nFqftVnc0E4" target="_blank" rel="noopener"><span class="film__play">▶</span><span><b>Recruit spotlight interview</b><small>HuskerOnline, March 31, 2026 · YouTube ↗</small></span></a>
+    </div>
+  </div>
+</section>
+
+<!-- MEDIA -->
+<section class="sec light" id="media" aria-labelledby="md-t">
+  <div class="wrap">
+    <div class="sec__head">
+      <span class="tag rv">04 · Media</span>
+      <h2 class="d h2 lines" id="md-t"><span class="l"><span>On film.</span></span><span class="l"><span class="out">In print.</span></span></h2>
+    </div>
+    <div class="wall">
+      <div class="wipe"><button class="slot" type="button" data-slot="Training action" aria-label="Add a photo to the training action slot"><span class="slot__cap"><span>Slot 03 · Training action</span><span>4:5</span></span><span class="slot__mono" aria-hidden="true">XB</span><span class="slot__hint">Neutral gear. Off school property.</span><span class="slot__crop"></span></button></div>
+      <div class="wipe" style="--d:.1s" data-par=".05"><button class="slot" type="button" data-slot="Detail shot" aria-label="Add a photo to the detail shot slot"><span class="slot__cap"><span>Slot 04 · Detail</span><span>1:1</span></span><span class="slot__mono" aria-hidden="true">28</span><span class="slot__hint">Gloves, cleats, hands.</span><span class="slot__crop"></span></button></div>
+      <div class="wipe" style="--d:.2s"><button class="slot" type="button" data-slot="Lifestyle portrait" aria-label="Add a photo to the lifestyle portrait slot"><span class="slot__cap"><span>Slot 05 · Lifestyle</span><span>4:5</span></span><span class="slot__mono" aria-hidden="true">X</span><span class="slot__hint">Away from the field.</span><span class="slot__crop"></span></button></div>
+      <div class="wipe" data-par="-.04"><button class="slot" type="button" data-slot="Community" aria-label="Add a photo to the community slot"><span class="slot__cap"><span>Slot 06 · Community</span><span>3:2</span></span><span class="slot__mono" aria-hidden="true">GA</span><span class="slot__hint">An approved community moment.</span><span class="slot__crop"></span></button></div>
+      <div class="wipe" style="--d:.1s"><button class="slot" type="button" data-slot="Intro video still" aria-label="Add a photo to the intro video slot"><span class="slot__cap"><span>Slot 07 · Intro video still</span><span>16:9</span></span><span class="slot__mono" aria-hidden="true">XB</span><span class="slot__hint">A 30-second hello from Xévien.</span><span class="slot__crop"></span></button></div>
+    </div>
+    <div class="loader rv">
+      <button class="btn btn--sm" type="button" id="loadBtn">Load photos for this walkthrough</button>
+      <input class="vh" type="file" id="photoFile" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+      <span class="note">Photos stay on this device and vanish on reload. Tap any single slot to fill just that one. Only load images the family has the right to show.</span>
+    </div>
+
+    <div class="press" aria-label="Press coverage">
+      <a href="https://www.on3.com/rivals/news/elite-2028-te-xevien-brinson-sees-contenders-emerge-decision-could-come-early" target="_blank" rel="noopener"><small>Rivals</small><b>Elite 2028 TE sees contenders emerge</b><span>↗</span></a>
+      <a href="https://www.on3.com/teams/tennessee-volunteers/news/tennessee-surges-up-elite-2028-te-xevien-brinsons-list-after-first-visit/" target="_blank" rel="noopener"><small>On3</small><b>Tennessee makes a move after first visit</b><span>↗</span></a>
+      <a href="https://www.on3.com/high-school/news/it-was-way-better-than-i-expected-texas-makes-major-move-with-2028-4-star-te-xevien-brinson/" target="_blank" rel="noopener"><small>On3</small><b>“It was way better than I expected” in Austin</b><span>↗</span></a>
+      <a href="https://www.on3.com/teams/georgia-bulldogs/news/xevien-brinson-thankful-for-georgia-offer/" target="_blank" rel="noopener"><small>On3</small><b>Thankful for the Georgia offer</b><span>↗</span></a>
+      <a href="https://www.ajc.com/sports/2026/07/georgia-power-100-tight-ends-include-highest-rated-gisa-prospect-this-century/" target="_blank" rel="noopener"><small>AJC</small><b>Georgia Power 100: the tight ends</b><span>↗</span></a>
+    </div>
+    <div class="social">
+      <a class="btn btn--ghost btn--sm" href="https://www.instagram.com/xe_2fye/" target="_blank" rel="noopener">Instagram @xe_2fye <i>↗</i></a>
+      <a class="btn btn--ghost btn--sm" href="https://x.com/xe_2fye" target="_blank" rel="noopener">X @xe_2fye <i>↗</i></a>
+    </div>
+  </div>
+</section>
+
+<!-- CONNECT -->
+<section class="sec connect" id="contact" aria-labelledby="ct-t">
+  <div class="wrap connect__grid">
+    <div>
+      <span class="tag" style="background:var(--navy)">05 · Connect</span>
+      <h2 class="d h2 lines" id="ct-t" style="margin-top:20px"><span class="l"><span>Start with</span></span><span class="l"><span class="out">the family.</span></span></h2>
+      <p class="lede rv" style="color:#e4eeff;margin-top:22px">Every inquiry goes to a parent or guardian. Xévien is a student first, so no one contacts him directly about business.</p>
+      <ol class="steps rv">
+        <li>Build your concept in the studio.</li>
+        <li>Add your name and what you have in mind.</li>
+        <li>Preview the campaign brief and share it with the family’s advisor.</li>
+      </ol>
+    </div>
+    <form class="card rv" id="inquiry" novalidate>
+      <div class="row">
+        <label for="cName">Your name<input class="inp inp--sm" id="cName" type="text" autocomplete="name"></label>
+        <label for="cOrg">Business<input class="inp inp--sm" id="cOrg" type="text" autocomplete="organization"></label>
+      </div>
+      <label for="cEmail">Email<input class="inp inp--sm" id="cEmail" type="email" autocomplete="email"></label>
+      <label for="cNote">What do you have in mind?<textarea class="inp inp--sm" id="cNote"></textarea></label>
+      <div class="actions"><button class="btn" type="submit">Preview campaign brief <i>→</i></button></div>
+      <label for="briefOut">Campaign brief preview<textarea class="brief" id="briefOut" readonly></textarea></label>
+      <div class="actions">
+        <button class="btn btn--sm" type="button" id="copyBrief">Copy brief</button>
+        <button class="btn btn--sm btn--ghost" type="button" id="dlBrief" hidden>Download .txt</button>
+        <span class="status" id="briefStatus" role="status"></span>
+      </div>
+      <p class="note">Nothing is sent from this prototype. Inquiries switch on only after guardian consent and a compliance review.</p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="d foot__big" id="footBig" aria-hidden="true">XB. Built for what’s next. XB.</div>
+  <div class="wrap foot__grid">
+    <p><b style="color:#fff">XB. / Xévien Brinson.</b> Working brand and tagline, pending athlete and guardian approval. This is an unofficial concept and does not represent an agreement with the athlete, his family, any school or any brand. No school affiliation or endorsement is implied. Photo slots are design placeholders.</p>
+    <p>Concept by Pivot Athletic Consulting · Pilot 001<br>Facts carry their source and date. Snapshot: December 2026.</p>
+  </div>
+</footer>
+
+<div class="hud" aria-hidden="true"><span id="hudNo">00</span><i id="hudBar"></i><span id="hudName">Kickoff</span></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+  /* tickers */
+  const fill = (el, items) => { el.innerHTML = [...items, ...items].map(t => `<span>${t}</span>`).join(''); };
+  fill($('#ticker'), ['Four-star tight end', 'Class of 2028', 'Stone Mountain, Georgia', 'Open to local partnerships', 'Parent-managed', 'Built for what’s next']);
+  fill($('#offers'), ['Georgia', 'Alabama', 'Texas', 'Ohio State', 'Oregon', 'Miami', 'LSU', 'Auburn', 'Florida', 'Tennessee', 'Florida State', 'Texas A&M', 'Georgia Tech', 'Washington']);
+
+  /* play diagrams */
+  $$('.play').forEach(p => {
+    const xs = [[40,60],[72,48],[104,60],[136,44],[168,58],[100,22]].map(([x,y]) => `<path class="x" d="M${x-5},${y-5} l10,10 M${x+5},${y-5} l-10,10"/>`).join('');
+    const os = [44,64,84,104,124].map(x => `<circle class="o" cx="${x}" cy="112" r="7"/>`).join('');
+    const d = p.dataset.route, end = d.trim().split(/\s+/).pop().slice(1).split(',').map(Number);
+    p.querySelector('.play__dia').innerHTML = `<svg viewBox="0 0 200 135" class="play__dia" aria-hidden="true">${xs}<line class="los" x1="10" y1="100" x2="190" y2="100"/>${os}<path class="rt" pathLength="1" d="${d}"/><circle class="me" cx="${end[0]}" cy="${end[1]}" r="5"/><circle class="me" cx="140" cy="112" r="8"/></svg>`;
+  });
+
+  /* rankings table */
+  const R = [['Industry', 96, 4, 12], ['Rivals', 124, 4, 15], ['ESPN', 49, 1, 8], ['247Sports', 116, 7, 13]], scale = [150, 10, 20];
+  const best = [1, 2, 3].map(i => Math.min(...R.map(r => r[i])));
+  $('#ranks').innerHTML = ['Service', 'National', 'Tight ends', 'Georgia'].map(h => `<div class="ranks__h" role="columnheader">${h}</div>`).join('') +
+    R.map(r => `<div class="ranks__svc" role="rowheader">${r[0]}</div>` + [1, 2, 3].map(i => `<div class="rk io${r[i] === best[i - 1] ? ' best' : ''}" role="cell" style="--v:${(1 - (r[i] - 1) / scale[i - 1]).toFixed(3)}"><b>${r[i]}</b><i></i></div>`).join('')).join('');
+
+  /* reveals */
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in'); io.unobserve(e.target);
+    $$('[data-count]', e.target).forEach(countUp);
+  }), { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+  $$('.rv,.wipe,.lines,.io').forEach(el => io.observe(el));
+  $$('.lines').forEach(h => $$('.l', h).forEach((l, i) => l.style.setProperty('--i', i)));
+  function countUp(el) {
+    if (reduce) return;
+    const to = +el.dataset.count, dec = +(el.dataset.dec || 0), t0 = performance.now(), dur = 1400;
+    const step = t => { const k = clamp((t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = (to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); else el.textContent = to.toFixed(dec); };
+    requestAnimationFrame(step);
+  }
+
+  /* menu */
+  const menu = $('#menu'), menuBtn = $('#menuBtn');
+  const setMenu = o => { menu.classList.toggle('open', o); menuBtn.setAttribute('aria-expanded', o); (o ? $('#menuClose') : menuBtn).focus(); };
+  menuBtn.onclick = () => setMenu(true); $('#menuClose').onclick = () => setMenu(false);
+  $$('a', menu).forEach(a => a.addEventListener('click', () => menu.classList.remove('open')));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) setMenu(false); });
+
+  /* playbook: pinned sideways pan on wide screens, native scroller otherwise */
+  const pb = $('#explore'), track = $('#pbTrack'), plays = $$('.play', track);
+  let pbTravel = 0, pbPinned = false;
+  function layoutPlaybook() {
+    const want = !reduce && innerWidth > 900 && innerHeight > 560;
+    pb.classList.toggle('pinned', want); pbPinned = want;
+    track.style.transform = ''; pb.style.height = '';
+    if (want) { pbTravel = Math.max(0, track.scrollWidth - innerWidth); pb.style.height = `calc(100svh + ${Math.round(pbTravel * 1.25)}px)`; track.removeAttribute('tabindex'); }
+    else track.setAttribute('tabindex', '0');
+  }
+  plays.forEach((p, i) => p.addEventListener('focus', () => {
+    if (!pbPinned || !p.matches(':focus-visible')) return;
+    scrollTo({ top: pb.offsetTop + (i / (plays.length - 1)) * pbTravel * 1.25, behavior: 'auto' });
+  }));
+  track.addEventListener('scroll', () => { if (!pbPinned) setPb(track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth)); }, { passive: true });
+  track.addEventListener('keydown', e => { if (pbPinned || e.target !== track) return; if (e.key === 'ArrowRight') track.scrollBy({ left: 320, behavior: 'smooth' }); if (e.key === 'ArrowLeft') track.scrollBy({ left: -320, behavior: 'smooth' }); });
+  function setPb(p) { $('#pbBar').style.transform = `scaleX(${p})`; $('#pbCount').textContent = '0' + (1 + Math.round(p * (plays.length - 1))); }
+
+  /* timeline route */
+  const tl = $('#tl'), ball = $('#tlBall'), items = $$('.tl__item', tl);
+  const svgNS = 'http://www.w3.org/2000/svg', tsvg = document.createElementNS(svgNS, 'svg');
+  tsvg.setAttribute('class', 'tl__svg'); tsvg.setAttribute('aria-hidden', 'true');
+  tsvg.innerHTML = '<path class="base"/><path class="live"/>'; tl.prepend(tsvg);
+  const [pBase, pLive] = tsvg.children; let tlLen = 0;
+  function layoutTimeline() {
+    const r = tl.getBoundingClientRect(), mobile = innerWidth <= 760, off = mobile ? 0 : Math.min(70, r.width * .05);
+    const pts = items.map((it, i) => { const n = it.querySelector('.tl__node').getBoundingClientRect(); return [n.left + n.width / 2 - r.left + (mobile ? 0 : (i % 2 ? off : -off)), n.top + n.height / 2 - r.top]; });
+    items.forEach((it, i) => { it.querySelector('.tl__node').style.marginLeft = mobile ? '' : (i % 2 ? off : -off) + 'px'; });
+    let d = `M${pts[0][0]},${pts[0][1] - 30} L${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) { const dx = Math.abs(pts[i][0] - pts[i - 1][0]); d += ` L${pts[i - 1][0]},${pts[i][1] - dx} L${pts[i][0]},${pts[i][1]}`; }
+    const last = pts[pts.length - 1]; d += ` L${last[0]},${last[1] + 70}`;
+    pBase.setAttribute('d', d); pLive.setAttribute('d', d);
+    tlLen = pLive.getTotalLength(); pLive.style.strokeDasharray = tlLen; tl._pts = pts;
+  }
+
+  /* parallax + scroll engine */
+  const pars = $$('[data-par]'), splits = $$('[data-split]'), hero = $('#home'), top = $('#top');
+  const big = $('#bigline'), footBig = $('#footBig');
+  const chapters = [['home', 'Kickoff'], ['explore', 'Playbook'], ['partners', 'Partners'], ['studio', 'Studio'], ['about', 'About'], ['football', 'Football'], ['media', 'Media'], ['contact', 'Connect']].map(([id, n]) => [document.getElementById(id), n]);
+  const navLinks = $$('.top__nav a');
+  let ticking = false;
+  function frame() {
+    ticking = false;
+    const y = scrollY, vh = innerHeight;
+    top.classList.toggle('is-stuck', y > 60);
+    /* chapter HUD */
+    let ci = 0; chapters.forEach(([el], i) => { if (el.getBoundingClientRect().top < vh * .5) ci = i; });
+    $('#hudNo').textContent = '0' + ci; $('#hudName').textContent = chapters[ci][1];
+    $('#hudBar').style.setProperty('--p', clamp(y / (document.documentElement.scrollHeight - vh)));
+    navLinks.forEach(a => a.getAttribute('href') === '#' + chapters[ci][0].id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+    /* timeline */
+    const tr = tl.getBoundingClientRect(), tp = clamp((vh * .62 - tr.top) / tr.height);
+    if (tlLen) {
+      pLive.style.strokeDashoffset = tlLen * (1 - tp);
+      const pt = pLive.getPointAtLength(tlLen * tp); ball.style.left = pt.x + 'px'; ball.style.top = pt.y + 'px';
+      items.forEach((it, i) => it.classList.toggle('on', tl._pts[i][1] <= pt.y + 4));
+    }
+    /* playbook pan */
+    if (pbPinned) { const p = clamp((y - pb.offsetTop) / (pb.offsetHeight - vh)); track.style.transform = `translate3d(${-p * pbTravel}px,0,0)`; setPb(p); }
+    if (reduce) return;
+    const hp = clamp(y / (hero.offsetHeight || 1));
+    splits.forEach(s => { s.style.transform = `translate3d(${+s.dataset.split * hp * 14}vw,0,0)`; });
+    pars.forEach(el => { const r = el.getBoundingClientRect(); if (r.bottom < -200 || r.top > vh + 200) return; el.style.translate = `0 ${((r.top + r.height / 2) - vh / 2) * +el.dataset.par}px`; });
+    const br = big.getBoundingClientRect(); if (br.top < vh && br.bottom > 0) big.style.transform = `translate3d(${-(vh - br.top) * .35}px,0,0)`;
+    const fr = footBig.getBoundingClientRect(); if (fr.top < vh) footBig.style.transform = `translate3d(${-(vh - fr.top) * .5}px,0,0)`;
+  }
+  const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+  addEventListener('scroll', queue, { passive: true });
+  const relayout = () => { layoutPlaybook(); layoutTimeline(); frame(); };
+  addEventListener('resize', relayout); addEventListener('load', relayout);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  relayout();
+
+  /* hero dust */
+  const cv = $('#dust');
+  if (!reduce && cv.getContext) {
+    const cx = cv.getContext('2d'); let W, H, dots = [], run = true;
+    const size = () => { W = cv.width = cv.offsetWidth; H = cv.height = cv.offsetHeight; };
+    size(); addEventListener('resize', size);
+    for (let i = 0; i < 70; i++) dots.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + .4, s: Math.random() * .0009 + .0002, a: Math.random() * .6 + .2 });
+    new IntersectionObserver(e => { run = e[0].isIntersecting; if (run) tick(); }).observe(cv);
+    function tick() {
+      if (!run) return; cx.clearRect(0, 0, W, H);
+      for (const d of dots) { d.y -= d.s; d.x += d.s * .9; if (d.y < -.02) { d.y = 1.02; d.x = Math.random(); } if (d.x > 1.02) d.x = -.02;
+        cx.beginPath(); cx.fillStyle = `rgba(140,190,255,${d.a})`; cx.arc(d.x * W, d.y * H, d.r, 0, 7); cx.fill(); }
+      requestAnimationFrame(tick);
+    }
+  }
+
+  /* price toggle */
+  $('#priceToggle').addEventListener('change', e => $$('.path__price').forEach(p => {
+    const sm = p.querySelector('small'); p.firstChild && p.firstChild.nodeType === 3 && p.firstChild.remove();
+    if (e.target.checked) p.insertBefore(document.createTextNode(p.dataset.price), sm);
+  }));
+
+  /* studio */
+  const poster = $('#poster'), pBrand = $('#pBrand'), sColor = $('#sColor'), sBrand = $('#sBrand');
+  const laneNames = { content: 'Content', community: 'Community', ambassador: 'Ambassador' };
+  const lum = h => { const n = parseInt(h.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const state = () => ({
+    brand: (sBrand.value.trim() || 'Your Brand'), lane: ($('input[name=lane]:checked') || {}).value || 'content',
+    delivs: $$('#delivs input:checked').map(i => i.value), color: sColor.value.toUpperCase(), fmt: ($('input[name=fmt]:checked') || {}).value || 'poster'
+  });
+  function renderStudio() {
+    const s = state();
+    pBrand.textContent = s.brand; $('#pPath').textContent = laneNames[s.lane] + ' partnership';
+    $('#pList').innerHTML = s.delivs.length ? s.delivs.join(' · ') : 'Pick deliverables';
+    poster.dataset.path = s.lane; poster.dataset.fmt = s.fmt;
+    poster.style.setProperty('--bc', s.color); poster.style.setProperty('--bc-ink', lum(s.color) > .32 ? '#0A1020' : '#F4F8FF');
+    poster.setAttribute('aria-label', `Concept poster pairing XB with ${s.brand}. Not an endorsement.`);
+    $$('#swatches button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c.toUpperCase() === s.color));
+    pBrand.style.transform = 'none';
+    requestAnimationFrame(() => { const w = pBrand.parentElement.clientWidth, t = pBrand.scrollWidth; pBrand.style.transform = t > w ? `scale(${w / t})` : 'none'; });
+  }
+  $('#studioForm').addEventListener('input', renderStudio); $('#studioForm').addEventListener('change', renderStudio);
+  $$('input[name=fmt]').forEach(i => i.addEventListener('change', renderStudio));
+  $$('#swatches button').forEach(b => b.onclick = () => { sColor.value = b.dataset.c.toLowerCase(); renderStudio(); });
+  sBrand.addEventListener('focus', () => { if (sBrand.value === 'Your Brand') sBrand.select(); });
+  if (!reduce) {
+    poster.addEventListener('pointermove', e => { const r = poster.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      poster.style.setProperty('--ry', (x - .5) * 14 + 'deg'); poster.style.setProperty('--rx', (.5 - y) * 12 + 'deg'); poster.style.setProperty('--gx', x * 100 + '%'); poster.style.setProperty('--gy', y * 100 + '%'); });
+    poster.addEventListener('pointerleave', () => { poster.style.setProperty('--ry', '0deg'); poster.style.setProperty('--rx', '0deg'); });
+  }
+  addEventListener('resize', renderStudio); if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderStudio);
+  renderStudio();
+
+  /* brief */
+  const out = $('#briefOut'), status = $('#briefStatus');
+  function buildBrief() {
+    const s = state(), v = id => $('#' + id).value.trim() || '(not provided)';
+    return ['XB x ' + s.brand.toUpperCase() + ' | CAMPAIGN BRIEF (CONCEPT)', '----------------------------------------',
+      'From: ' + v('cName'), 'Business: ' + v('cOrg'), 'Reply to: ' + v('cEmail'), '',
+      'Lane: ' + laneNames[s.lane] + ' partnership', 'Deliverables: ' + (s.delivs.join(', ') || 'to be scoped'), 'Campaign color: ' + s.color, 'Poster format: ' + (s.fmt === 'story' ? 'Story 9:16' : 'Feed 4:5'), '',
+      'What we have in mind:', v('cNote'), '',
+      'Ground rules:', '- Inquiries go to a parent or guardian, never to the athlete.', '- Pay is not tied to performance, enrollment or rankings.', '- No school marks, uniforms or facilities in partner content.', '- Pricing shown in the prototype is illustrative and not an offer.', '',
+      'Status: concept only. Nothing has been sent or agreed.'].join('\n');
+  }
+  $('#inquiry').addEventListener('submit', e => { e.preventDefault(); out.value = buildBrief(); status.textContent = 'Brief ready. Nothing was sent.'; out.focus(); });
+  $('#toBrief').addEventListener('click', () => { out.value = buildBrief(); });
+  $('#copyBrief').onclick = async () => {
+    if (!out.value) out.value = buildBrief();
+    try { await navigator.clipboard.writeText(out.value); status.textContent = 'Copied. Paste it into an email to the family’s advisor.'; }
+    catch (_) { out.focus(); out.select(); status.textContent = 'Copy blocked here. The brief is selected, so press Ctrl or Cmd + C.'; }
+  };
+  const dl = $('#dlBrief'); let framed = true; try { framed = window.self !== window.top; } catch (_) { framed = true; }
+  if (!framed) { dl.hidden = false; dl.onclick = () => { if (!out.value) out.value = buildBrief(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.value], { type: 'text/plain' })); a.download = 'XB-campaign-brief.txt'; a.click(); status.textContent = 'Downloaded.'; }; }
+  out.value = buildBrief();
+
+  /* local photo loader */
+  const file = $('#photoFile'), slots = $$('.slot[data-slot]'); let target = null;
+  const put = (slot, f) => { const old = slot.querySelector('img'); if (old) { URL.revokeObjectURL(old.src); old.remove(); } const im = new Image(); im.alt = slot.dataset.slot + ' (loaded locally for this walkthrough)'; im.src = URL.createObjectURL(f); slot.prepend(im); slot.classList.add('has-img'); };
+  slots.forEach(s => s.addEventListener('click', () => { target = s; file.multiple = false; file.click(); }));
+  $('#loadBtn').onclick = () => { target = null; file.multiple = true; file.click(); };
+  file.addEventListener('change', () => { const fs = [...file.files].filter(f => f.type.startsWith('image/')); if (target) { fs[0] && put(target, fs[0]); } else fs.slice(0, slots.length).forEach((f, i) => put(slots[i], f)); file.value = ''; });
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
