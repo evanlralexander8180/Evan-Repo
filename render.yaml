@@ -1,0 +1,17 @@
+# Render blueprint for Pass the Aux (https://render.com/docs/blueprint-spec)
+services:
+  - type: web
+    name: pass-the-aux
+    runtime: node
+    plan: free
+    rootDir: pass-the-aux
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/leaderboard
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    # The free plan has no saved disk, so accounts and ratings reset whenever the
+    # service restarts or sleeps. To keep them, switch to plan: starter and add:
+    #   disk: { name: data, mountPath: /var/data, sizeGB: 1 }
+    #   and an env var DB_PATH=/var/data/pass-the-aux.db
