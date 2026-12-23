@@ -1,4 +1,4 @@
-import { RULES, elo } from '../shared/rules';
+import { RULES, elo, withSamples } from '../shared/rules';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, Track } from '../shared/types';
 import { Chain } from './chain';
@@ -225,7 +225,7 @@ export class Room {
       freePlay: this.freePlay,
       deadline: this.deadline,
       current: this.chain.current,
-      feed: this.feed,
+      feed: this.status === 'finished' ? withSamples(this.feed, this.graphs.samples) : this.feed,
       blocked: this.chain.blocked(),
       spectators: this.spectators,
       winner: this.winner,

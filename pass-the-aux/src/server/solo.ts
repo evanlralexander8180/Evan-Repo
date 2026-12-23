@@ -1,4 +1,4 @@
-import { RULES } from '../shared/rules';
+import { RULES, withSamples } from '../shared/rules';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, SoloView, Track } from '../shared/types';
 import { Chain } from './chain';
@@ -28,7 +28,7 @@ export class Solo {
     /** the date of the daily chain, or null for practice */
     readonly day: string | null,
     starter: Track,
-    graphs: Graphs,
+    private graphs: Graphs,
     private songs: {
       /** the nth song this run deals; 0 is the starter */
       at(n: number): [string, string];
@@ -110,7 +110,7 @@ export class Solo {
       day: this.day,
       status: this.status,
       current: this.chain.current!,
-      feed: this.feed,
+      feed: this.status === 'finished' ? withSamples(this.feed, this.graphs.samples) : this.feed,
       blocked: this.chain.blocked(),
       score: this.score,
       strikes: this.strikes,

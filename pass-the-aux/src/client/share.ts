@@ -32,6 +32,12 @@ function linkNames(f: FeedEntry, hide: boolean): string {
   return f.breakdown.map((b) => (hide ? b.label.replace(/(:| ").*$/, '') : b.label)).join('  ·  ');
 }
 
+/** "Samples Juicy Fruit by Mtume, +1 more" */
+export function sampleLine(samples: string[], max = 1): string {
+  const more = samples.length - max;
+  return `Samples ${samples.slice(0, max).join(', ')}${more > 0 ? `, +${more} more` : ''}`;
+}
+
 /** A story-sized picture of the chain. */
 export function drawRecap(r: Recap): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -65,27 +71,34 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
   const feed = r.hideSongs ? r.feed.filter((f, i) => i === 0 || !f.free) : r.feed;
   const top = 510;
   const bottom = H - 150;
-  const row = Math.min(118, (bottom - top) / Math.max(1, feed.length));
+  // A song with a sample gets a third line and a taller row. In a long game the sample replaces the link line.
+  const crowded = feed.length > 12;
+  const tall = (f: FeedEntry) => (f.samples && !crowded ? 1.35 : 1);
+  const row = Math.min(118, (bottom - top) / Math.max(1, feed.reduce((sum, f) => sum + tall(f), 0)));
   const big = Math.min(36, row * 0.36);
-  const small = Math.min(26, row * 0.27);
+  const small = Math.min(26, row * (crowded ? 0.31 : 0.27));
+  let y = top;
   feed.forEach((f, i) => {
-    const y = top + i * row;
+    const height = row * tall(f) - 8;
     const miss = f.kind === 'miss';
     c.fillStyle = '#17141c';
-    c.fillRect(80, y, W - 160, row - 8);
+    c.fillRect(80, y, W - 160, height);
     c.fillStyle = miss ? '#ff4d6d' : COLORS[f.by];
-    c.fillRect(80, y, 8, row - 8);
+    c.fillRect(80, y, 8, height);
     const showSong = !miss && (!r.hideSongs || i === 0);
     const main = miss ? 'Strike' : showSong ? `${f.track!.title}, ${f.track!.artist}` : `Link ${feed.slice(1, i + 1).filter((x) => x.kind === 'play').length}`;
     const sub = miss ? (r.hideSongs ? '' : (f.reason ?? '')) : linkNames(f, r.hideSongs);
     text(main, 112, y + row * 0.42, big, miss ? '#ff4d6d' : '#f4f0ea', 800, W - 330);
     const sample = f.breakdown.some((b) => b.pts >= 3);
-    text(sub, 112, y + row * 0.76, small, sample ? GOLD : '#a39cb0', 600, W - 330);
+    if (!(crowded && f.samples)) text(sub, 112, y + row * 0.76, small, sample ? GOLD : '#a39cb0', 600, W - 330);
     if (!miss && !f.free) {
       c.textAlign = 'right';
       text(`+${f.points}`, W - 104, y + row * 0.58, big * 1.2, sample ? GOLD : COLORS[f.by], 900);
       c.textAlign = 'left';
     }
+    // Naming the sample would hand a friend today's answer, so daily recaps only say there is one.
+    if (f.samples) text(r.hideSongs ? 'Contains a sample' : sampleLine(f.samples), 112, y + row * (crowded ? 0.76 : 1.1), small, GOLD, 600, W - 330);
+    y += row * tall(f);
   });
 
   c.textAlign = 'center';

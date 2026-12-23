@@ -51,7 +51,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
-After a battle or a solo run, **Share recap** makes a story-sized picture. Daily recaps hide the songs so they don't give away answers.
+After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers.
 
 All numbers live in `RULES` in `src/shared/rules.ts`.
 

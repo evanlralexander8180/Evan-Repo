@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import { GroupGraph, SampleGraph } from '../shared/rules';
+import { GroupGraph, SampleGraph, withSamples } from '../shared/rules';
 import type { ChatMessage, User } from '../shared/types';
 import { dealer, starterTrack, today } from './daily';
 import { loadGroups, loadSamples } from './data';
@@ -108,7 +108,9 @@ app.get('/api/leaderboard', wrap(async (_req, res) => res.json({ players: await 
 
 app.get('/api/daily', wrap(async (req, res) => {
   const user = await db.userForSession(readCookie(req.headers.cookie, COOKIE));
-  res.json(await db.daily(today(), user?.id ?? null));
+  const board = await db.daily(today(), user?.id ?? null);
+  if (board.mine) board.mine.feed = withSamples(board.mine.feed, graphs.samples);
+  res.json(board);
 }));
 
 // Host health check. Stays off the database so checks don't keep a sleeping one awake.

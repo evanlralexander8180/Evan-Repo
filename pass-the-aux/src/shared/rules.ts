@@ -1,4 +1,4 @@
-import type { BlockedLink, Breakdown, Link, SampleKind, Track } from './types';
+import type { BlockedLink, Breakdown, FeedEntry, Link, SampleKind, Track } from './types';
 
 export const RULES = {
   turnSeconds: 40,
@@ -181,11 +181,15 @@ const recordName = (r: SongRef) => `${r.title} by ${r.artists[0]}`;
 
 /** Documented samples only. If a sample isn't in the data, it doesn't exist as far as scoring goes. */
 export class SampleGraph {
-  private byTitle = new Map<string, { song: SongRef; source: SongRef }[]>();
+  private byTitle = new Map<string, { song: SongRef; source: SongRef; label: string }[]>();
+  /** how many times each record has been sampled */
+  private uses = new Map<string, number>();
 
   constructor(rows: Iterable<SampleRow>) {
     for (const [a, t, sa, st] of rows) {
-      const entry = { song: ref(a, t), source: ref(sa, st) };
+      const entry = { song: ref(a, t), source: ref(sa, st), label: `${st} by ${sa}` };
+      const source = recordName(entry.source);
+      this.uses.set(source, (this.uses.get(source) ?? 0) + 1);
       const list = this.byTitle.get(entry.song.title);
       if (list) list.push(entry);
       else this.byTitle.set(entry.song.title, [entry]);
@@ -194,6 +198,14 @@ export class SampleGraph {
 
   private sourcesOf(t: SongRef): SongRef[] {
     return (this.byTitle.get(t.title) ?? []).filter((e) => isSong(e.song, t)).map((e) => e.source);
+  }
+
+  /** The songs a track samples, written for people to read, most sampled source first. */
+  sampledIn(t: Pick<Track, 'artist' | 'title'>): string[] {
+    const song = ref(t.artist, t.title);
+    const hits = (this.byTitle.get(song.title) ?? []).filter((e) => isSong(e.song, song) && !isSong(e.source, song));
+    const labels = new Map(hits.map((e) => [recordName(e.source), e.label]));
+    return [...labels].sort(([a], [b]) => this.uses.get(b)! - this.uses.get(a)!).map(([, label]) => label);
   }
 
   /** Every sample link between two tracks, strongest first. */
@@ -214,6 +226,14 @@ export class SampleGraph {
     }
     return out;
   }
+}
+
+/** Adds what each played song samples, for a game that is over. */
+export function withSamples(feed: FeedEntry[], graph: SampleGraph): FeedEntry[] {
+  return feed.map((f) => {
+    const samples = f.kind === 'play' && f.track ? graph.sampledIn(f.track) : [];
+    return samples.length ? { ...f, samples } : f;
+  });
 }
 
 /* ---------- group membership ---------- */

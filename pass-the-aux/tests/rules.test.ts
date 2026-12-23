@@ -202,6 +202,38 @@ describe('back to back limits', () => {
   });
 });
 
+describe('samples in the recap', () => {
+  const graph = new SampleGraph([
+    ['Biggie', 'Juicy', 'Mtume', 'Juicy Fruit'],
+    ['Biggie', 'Juicy', 'Mtume', 'Juicy Fruit (live)'],
+    ['Biggie', 'Juicy', 'Biggie', 'Juicy'],
+    ['Biggie', 'Juicy (remix)', 'Someone', 'Else'],
+  ]);
+
+  it('names what a song samples, once, and never itself or a remix sample', () => {
+    expect(graph.sampledIn(t('Biggie', 'Juicy'))).toHaveLength(1);
+    expect(graph.sampledIn(t('Biggie', 'Juicy'))[0]).toMatch(/^Juicy Fruit.* by Mtume$/);
+    expect(graph.sampledIn(t('Mtume', 'Juicy Fruit'))).toEqual([]);
+  });
+
+  it('leads with the source that gets sampled most', () => {
+    const g = new SampleGraph([
+      ['Star', 'Hit', 'Rare', 'Aaa'], ['Star', 'Hit', 'Legend', 'Break'], ['Other', 'Tune', 'Legend', 'Break'],
+    ]);
+    expect(g.sampledIn(t('Star', 'Hit'))).toEqual(['Break by Legend', 'Aaa by Rare']);
+  });
+
+  it('stays hidden until the game is over', () => {
+    const solo = new Solo(1, null, t('Biggie', 'Juicy'), { ...graphs, samples: graph },
+      { at: (n) => ['Artist', `Song ${n}`], load: async ([a, b]) => t(a, b) }, { onChange: () => {}, onFinish: () => {} });
+    expect(JSON.stringify(solo.view())).not.toContain('Mtume');
+    for (let i = 0; i < RULES.maxStrikes; i++) solo.play(t(`Nobody${i}`, `Zz${i}`));
+    expect(solo.status).toBe('finished');
+    expect(solo.view().feed[0].samples?.[0]).toMatch(/Mtume/);
+    expect(solo.view().feed[1].samples).toBeUndefined();
+  });
+});
+
 describe('search', () => {
   it('understands nicknames', () => {
     expect(expandNicknames('biggie juicy')).toBe('the notorious big juicy');

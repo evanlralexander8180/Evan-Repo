@@ -3,6 +3,7 @@ import { RULES } from '../shared/rules';
 import type { BlockedLink, FeedEntry, Link, Track } from '../shared/types';
 import { search } from './music';
 import { socket } from './net';
+import { sampleLine } from './share';
 
 export function useSecondsLeft(deadline: number | null, offset: number): number {
   const [, tick] = useState(0);
@@ -237,6 +238,7 @@ function FeedRow({ f, name }: { f: FeedEntry; name: string }) {
               </span>
             ))}
           </span>
+          {f.samples && <span className="sampled">{sampleLine(f.samples, 3)}</span>}
         </div>
         <div className="pts">{f.free ? '' : `+${f.points}`}</div>
       </div>

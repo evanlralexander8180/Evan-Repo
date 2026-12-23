@@ -29,6 +29,8 @@ export interface FeedEntry {
   breakdown: Breakdown[];
   free?: boolean;
   reason?: string;
+  /** songs this one samples, "Title by Artist". Only sent once the game is over, since it gives away answers. */
+  samples?: string[];
 }
 
 export interface PlayerView {
