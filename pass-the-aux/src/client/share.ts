@@ -61,12 +61,14 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
   });
   c.textAlign = 'left';
 
+  // With songs hidden, the ones dealt after a strike have nothing to say.
+  const feed = r.hideSongs ? r.feed.filter((f, i) => i === 0 || !f.free) : r.feed;
   const top = 510;
   const bottom = H - 150;
-  const row = Math.min(118, (bottom - top) / Math.max(1, r.feed.length));
+  const row = Math.min(118, (bottom - top) / Math.max(1, feed.length));
   const big = Math.min(36, row * 0.36);
   const small = Math.min(26, row * 0.27);
-  r.feed.forEach((f, i) => {
+  feed.forEach((f, i) => {
     const y = top + i * row;
     const miss = f.kind === 'miss';
     c.fillStyle = '#17141c';
@@ -74,7 +76,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
     c.fillStyle = miss ? '#ff4d6d' : COLORS[f.by];
     c.fillRect(80, y, 8, row - 8);
     const showSong = !miss && (!r.hideSongs || i === 0);
-    const main = miss ? 'Strike' : showSong ? `${f.track!.title}, ${f.track!.artist}` : `Link ${r.feed.slice(1, i + 1).filter((x) => x.kind === 'play').length}`;
+    const main = miss ? 'Strike' : showSong ? `${f.track!.title}, ${f.track!.artist}` : `Link ${feed.slice(1, i + 1).filter((x) => x.kind === 'play').length}`;
     const sub = miss ? (r.hideSongs ? '' : (f.reason ?? '')) : linkNames(f, r.hideSongs);
     text(main, 112, y + row * 0.42, big, miss ? '#ff4d6d' : '#f4f0ea', 800, W - 330);
     const sample = f.breakdown.some((b) => b.pts >= 3);

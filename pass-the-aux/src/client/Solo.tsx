@@ -73,7 +73,7 @@ export function SoloPage({ user, needLogin }: { user: User | null; needLogin: ()
           <h1>The daily chain.</h1>
           <p>
             Everybody gets the same song. Build off it {RULES.soloLinks} links deep, {RULES.turnSeconds} seconds a link.{' '}
-            {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
+            Miss and you get a strike and a new song. {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
           </p>
           <div className="hero-actions">
             {mine ? (
@@ -133,7 +133,7 @@ function Run({ run, offset }: { run: SoloView; offset: number }) {
         </div>
       </div>
       <NowPlaying track={run.current} by={0} />
-      <Picker key={run.feed.length} heading="Connect it." event="solo:play" />
+      <Picker key={run.feed.length} heading={run.feed.at(-2)?.kind === 'miss' ? 'Strike. New song, connect it.' : 'Connect it.'} event="solo:play" />
       <Blocked links={run.blocked} />
       <Feed feed={run.feed} names={['you']} />
     </div>

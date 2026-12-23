@@ -105,14 +105,12 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [source, setSource] = useState<'itunes' | 'demo'>('itunes');
-  const [needArtist, setNeedArtist] = useState(false);
   const [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<Track | null>(null);
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
     if (q.trim().length < 2) {
-      setNeedArtist(false);
       setSearching(false);
       return setResults([]);
     }
@@ -124,9 +122,12 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
           if (stale) return;
           setResults(d.tracks);
           setSource(d.source);
-          setNeedArtist(d.needArtist);
         })
-        .catch(() => {})
+        .catch(() => {
+          if (stale) return;
+          setResults([]);
+          setSource('demo'); // shows "search is busy"
+        })
         .finally(() => !stale && setSearching(false));
     }, 400);
     return () => {
@@ -154,7 +155,7 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
       <input
         autoFocus
         data-testid="search"
-        placeholder="Artist and song, like: outkast hey ya"
+        placeholder="Search a song or artist"
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -162,10 +163,12 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
         }}
       />
       {source === 'demo' && results.length > 0 && <p className="hint">Demo catalog. Live search is offline.</p>}
-      <ul className="results">
+      {searching && <p className="hint">Searching…</p>}
+      {/* Until the new results land, the old ones are dimmed so nobody taps the wrong song. */}
+      <ul className={searching ? 'results old' : 'results'}>
         {results.map((t) => (
           <li key={t.id}>
-            <button className={pick?.id === t.id ? 'on' : ''} onClick={() => {
+            <button disabled={searching} className={pick?.id === t.id ? 'on' : ''} onClick={() => {
                 setPick(t);
                 socket.emit('game:pick', t.id);
               }} data-testid="result">
@@ -178,15 +181,9 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
           </li>
         ))}
       </ul>
-      {q.trim().length >= 2 && results.length === 0 && (
+      {q.trim().length >= 2 && !searching && results.length === 0 && (
         <p className="hint">
-          {searching
-            ? 'Searching…'
-            : needArtist
-            ? 'Whose song is it? Add the artist to see it.'
-            : source === 'demo'
-              ? 'Song search is busy. Give it a second, then type again.'
-              : 'No songs found.'}
+          {source === 'demo' ? 'Song search is busy. Give it a second, then type again.' : 'No songs found.'}
         </p>
       )}
       <div className="send">

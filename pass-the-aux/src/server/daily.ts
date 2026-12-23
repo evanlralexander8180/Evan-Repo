@@ -20,11 +20,25 @@ export function starterFor(day: string): [string, string] {
   return STARTERS[n % STARTERS.length];
 }
 
-export function randomStarter(): [string, string] {
-  return STARTERS[Math.floor(Math.random() * STARTERS.length)];
+/** How far apart in the list the songs of one daily run sit, so a strike never gives away tomorrow's song. */
+const STEP = 13;
+
+/** The songs a run deals, in order: the opener, then a new one after each strike. */
+export function dealer(day: string | null): (n: number) => [string, string] {
+  if (day) {
+    const first = STARTERS.indexOf(starterFor(day));
+    return (n) => STARTERS[(first + n * STEP) % STARTERS.length];
+  }
+  const shuffled = STARTERS.map((song) => ({ song, at: Math.random() })).sort((a, b) => a.at - b.at);
+  return (n) => shuffled[n % shuffled.length].song;
 }
 
 const resolved = new Map<string, Track>();
+
+/** A starter before its clip and artwork are looked up. */
+export function plainStarter([artist, title]: [string, string]): Track {
+  return { id: `starter:${songKey({ artist, title })}`, artist, title };
+}
 
 /** Look up the clip and artwork. If Apple won't answer, the run still works without audio. */
 export async function starterTrack([artist, title]: [string, string]): Promise<Track> {
@@ -42,5 +56,5 @@ export async function starterTrack([artist, title]: [string, string]): Promise<T
       console.warn('[daily] no clip for the starter:', (err as Error).message);
     }
   }
-  return { id: `starter:${key}`, artist, title };
+  return plainStarter([artist, title]);
 }

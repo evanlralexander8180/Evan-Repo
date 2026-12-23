@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GroupGraph, RULES, SampleGraph, elo, evaluate, expandNicknames, namesArtist, score, songKey, titleWords, trackArtists } from '../src/shared/rules';
+import { GroupGraph, RULES, SampleGraph, elo, evaluate, expandNicknames, score, songKey, titleWords, trackArtists } from '../src/shared/rules';
 import { loadGroups, loadSamples } from '../src/server/data';
 import { Chain } from '../src/server/chain';
 import { Room } from '../src/server/game';
 import { Solo } from '../src/server/solo';
-import { starterFor, today } from '../src/server/daily';
+import { dealer, starterFor, today } from '../src/server/daily';
 import type { SampleRow } from '../src/shared/rules';
 import type { BlockedLink, Link, Track } from '../src/shared/types';
 
@@ -202,22 +202,10 @@ describe('back to back limits', () => {
   });
 });
 
-describe('search gate', () => {
-  it('needs an artist, not only a title word', () => {
-    expect(namesArtist('love', t('Beyoncé', 'Love On Top'))).toBe(false);
-    expect(namesArtist('crazy in love', t('Beyoncé', 'Crazy in Love (feat. JAY-Z)'))).toBe(false);
-    expect(namesArtist('beyonce', t('Beyoncé', 'Love On Top'))).toBe(true);
-    expect(namesArtist('kanye stronger', t('Kanye West', 'Stronger'))).toBe(true);
-    expect(namesArtist('halo beyo', t('Beyoncé', 'Halo'))).toBe(true);
-    expect(namesArtist('jay z umbrella', t('Rihanna', 'Umbrella (feat. JAY-Z)'))).toBe(true);
-  });
-  it('is not fooled by an act named after the word', () => {
-    expect(namesArtist('love', t('Love', 'Love Is All'))).toBe(false);
-    expect(namesArtist('black sabbath', t('Black Sabbath', 'Black Sabbath'))).toBe(true);
-  });
+describe('search', () => {
   it('understands nicknames', () => {
-    expect(namesArtist(expandNicknames('biggie juicy'), t('The Notorious B.I.G.', 'Juicy'))).toBe(true);
-    expect(namesArtist(expandNicknames('Tupac changes'), t('2Pac', 'Changes'))).toBe(true);
+    expect(expandNicknames('biggie juicy')).toBe('the notorious big juicy');
+    expect(expandNicknames('Tupac changes')).toBe('2pac changes');
   });
 });
 
@@ -318,27 +306,65 @@ describe('shipped data', () => {
 });
 
 describe('solo', () => {
+  const DEALT: [string, string][] = [
+    ['Drake', "God's Plan"], ['TLC', 'No Scrubs'], ['Queen', 'Bohemian Rhapsody'],
+    ['Usher', 'Yeah!'], ['Adele', 'Hello'], ['Prince', 'Kiss'], ['Nas', 'One Mic'],
+  ];
   function run(day: string | null = '2026-12-23') {
     const onFinish = vi.fn();
-    const solo = new Solo(1, day, t('Drake', "God's Plan"), graphs, { onChange: () => {}, onFinish });
+    const at = (n: number): [string, string] => DEALT[n];
+    const load = async ([artist, title]: [string, string]) => t(artist, title);
+    const solo = new Solo(1, day, t('Drake', "God's Plan"), graphs, { at, load }, { onChange: () => {}, onFinish });
     return { solo, onFinish };
   }
 
-  it('stays on the same song after a miss and ends on five strikes', () => {
+  it('deals a new song after each strike and ends on five', () => {
     vi.useFakeTimers();
     const { solo, onFinish } = run();
-    solo.play(t('Queen', "Don't Stop Me Now"));
-    expect(solo.view().current.title).toBe("God's Plan");
-    solo.play(t('Drake', 'Passionfruit'));
+    solo.play(t('Queen', "Don't Stop Me Now")); // no link
+    expect(solo.view()).toMatchObject({ strikes: 1, links: 0, current: { title: 'No Scrubs' } });
+    expect(solo.feed.map((f) => [f.kind, !!f.free])).toEqual([['play', true], ['miss', false], ['play', true]]);
+    solo.play(t('TLC', 'Waterfalls')); // links to the new song
     expect(solo.view()).toMatchObject({ score: 2, links: 1, strikes: 1 });
-    expect(solo.play(t('Drake', "God's Plan"))).toMatch(/already in your chain/i);
-    vi.advanceTimersByTime(RULES.turnSeconds * 3000 + 5);
+    expect(solo.play(t('TLC', 'No Scrubs'))).toMatch(/already in your chain/i);
+    vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5); // timing out deals one too
+    expect(solo.view()).toMatchObject({ strikes: 2, current: { title: 'Bohemian Rhapsody' } });
+    vi.advanceTimersByTime(RULES.turnSeconds * 2000);
     expect(solo.status).toBe('playing');
     vi.advanceTimersByTime(RULES.turnSeconds * 1000);
     expect(solo.status).toBe('finished');
+    expect(solo.feed.at(-1)!.kind).toBe('miss'); // no song after the last strike
     expect(onFinish).toHaveBeenCalledOnce();
-    expect(solo.play(t('Drake', 'Nonstop'))).toMatch(/over/i);
     vi.useRealTimers();
+  });
+
+  it('never deals a song that is already in the chain', () => {
+    const { solo } = run();
+    solo.play(t('Drake', 'No Plan'));
+    solo.play(t('TLC', 'No Scrubs')); // the song that was up next
+    solo.play(t('Nobody', 'Zzz'));
+    expect(solo.view().current.title).toBe('Bohemian Rhapsody');
+    solo.dispose();
+  });
+
+  it('counts a strike as one turn of rest, not two', () => {
+    const { solo } = run();
+    solo.play(t('Drake', 'Passionfruit'));
+    solo.play(t('Drake', 'Controlla'));
+    expect(solo.view().blocked).toMatchObject([{ value: 'drake', turnsLeft: 3 }]);
+    solo.play(t('Nobody', 'Zzz'));
+    expect(solo.view().blocked).toMatchObject([{ value: 'drake', turnsLeft: 2 }]);
+    solo.dispose();
+  });
+
+  it('deals everyone the same daily songs, with no repeats and no peek at the days ahead', () => {
+    const a = dealer('2026-12-23');
+    const b = dealer('2026-12-23');
+    const songs = Array.from({ length: RULES.maxStrikes }, (_, n) => a(n).join());
+    expect(songs).toEqual(Array.from({ length: RULES.maxStrikes }, (_, n) => b(n).join()));
+    expect(songs[0]).toBe(starterFor('2026-12-23').join());
+    expect(new Set(songs).size).toBe(songs.length);
+    for (const day of ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-30']) expect(songs).not.toContain(starterFor(day).join());
   });
 
   it('finishes at the last link', () => {

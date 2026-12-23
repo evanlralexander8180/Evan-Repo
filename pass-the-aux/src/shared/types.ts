@@ -10,8 +10,6 @@ export interface Track {
 export interface SearchResult {
   tracks: Track[];
   source: 'itunes' | 'demo';
-  /** songs matched, but the query never named an artist, so none are shown */
-  needArtist: boolean;
 }
 
 /** direct: one song samples the other. shared: both sample the same record. artist: one song is by an artist the other sampled. */

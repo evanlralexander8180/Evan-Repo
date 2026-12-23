@@ -35,8 +35,14 @@ export class Chain {
       .map((c) => ({ ...c.link, turnsLeft: c.until === null ? null : c.until - this.turns }));
   }
 
-  /** Put a song down with no connection needed: an opener or a free pick. That ends any streak. */
+  /** A player puts a song down with no connection needed: an opener or a free pick. That ends any streak. */
   open(track: Track): void {
+    this.deal(track);
+    this.turns += 1;
+  }
+
+  /** The game puts a song down. Same as `open`, but nobody took a turn. */
+  deal(track: Track): void {
     this.streaks.clear();
     this.place(track);
   }
@@ -49,6 +55,7 @@ export class Chain {
     if (!s) return { ok: false, reason: ev.blocked ? `Off limits: ${ev.blocked}` : 'No connection' };
     const streaks = new Map<string, number>();
     this.place(track);
+    this.turns += 1;
     for (const link of s.links) {
       if (link.kind === 'group' || link.kind === 'sample') {
         this.closed.push({ link, until: null });
@@ -70,6 +77,5 @@ export class Chain {
   private place(track: Track): void {
     this.used.add(songKey(track));
     this.current = track;
-    this.turns += 1;
   }
 }

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { GroupGraph, SampleGraph } from '../shared/rules';
 import type { ChatMessage, User } from '../shared/types';
-import { randomStarter, starterFor, starterTrack, today } from './daily';
+import { dealer, starterTrack, today } from './daily';
 import { loadGroups, loadSamples } from './data';
 import { Accounts } from './db';
 import { Room, ratingChange } from './game';
@@ -210,10 +210,11 @@ async function startSolo(userId: number, daily: boolean): Promise<string | null>
   if (resume()) return null;
   const day = daily ? today() : null;
   if (day && (await db.daily(day, userId)).mine) return "You already ran today's chain. A new one drops at midnight Eastern.";
-  const starter = await starterTrack(day ? starterFor(day) : randomStarter());
+  const at = dealer(day);
+  const starter = await starterTrack(at(0));
   if (resume()) return null; // a second tap got here first
   solos.get(userId)?.dispose();
-  const run = new Solo(userId, day, starter, graphs, soloHooks);
+  const run = new Solo(userId, day, starter, graphs, { at, load: starterTrack }, soloHooks);
   solos.set(userId, run);
   soloHooks.onChange(run);
   return null;

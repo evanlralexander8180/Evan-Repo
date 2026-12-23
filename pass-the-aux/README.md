@@ -39,7 +39,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 
 - 40 seconds a turn, 10 turns each. The opener is a free pick.
 - No connection, or no answer in time, is a strike. The opponent then gets a free pick. Five strikes loses the match.
-- Search needs an artist. Title words alone return nothing.
+- Search by song or artist. Apple handles close misspellings.
 - No repeating a song in a match.
 - The same artist or title word can score twice in a row, by either player. After that it is off limits to both for the next 3 turns, counting every turn (misses too), then it comes back.
 - Samples and group links work once per match.
@@ -48,7 +48,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 
 ### Solo
 
-- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 5 strikes. A miss keeps you on the same song. One run per account per day, new song at midnight Eastern.
+- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
 After a battle or a solo run, **Share recap** makes a story-sized picture. Daily recaps hide the songs so they don't give away answers.

@@ -1,5 +1,5 @@
 import { DEMO_TRACKS } from '../../data/demo';
-import { gate, lookupItunes, searchItunes } from '../shared/itunes';
+import { MAX_RESULTS, lookupItunes, searchItunes } from '../shared/itunes';
 import { expandNicknames, norm, songKey } from '../shared/rules';
 import type { SearchResult, Track } from '../shared/types';
 
@@ -31,7 +31,7 @@ function seedSearch(raw: string): SearchResult {
   const found = tokens.length
     ? seedTracks.filter((t) => tokens.every((tok) => norm(`${t.artist} ${t.title}`).includes(tok)))
     : [];
-  return gate(q, found, 'demo');
+  return { tracks: found.slice(0, MAX_RESULTS), source: 'demo' };
 }
 
 export async function searchTracks(q: string): Promise<SearchResult> {

@@ -1,4 +1,4 @@
-import { expandNicknames, namesArtist, songKey } from './rules';
+import { expandNicknames, songKey } from './rules';
 import type { SearchResult, Track } from './types';
 
 /**
@@ -44,28 +44,22 @@ async function call(path: string, attempts = 4): Promise<Track[]> {
 
 const cache = new Map<string, { at: number; tracks: Track[] }>();
 const CACHE_MS = 10 * 60 * 1000;
-const MAX_RESULTS = 12;
-
-/** Only show songs by an artist the player actually named. */
-export function gate(query: string, tracks: Track[], source: SearchResult['source']): SearchResult {
-  const allowed = tracks.filter((t) => namesArtist(query, t));
-  return { tracks: allowed.slice(0, MAX_RESULTS), source, needArtist: tracks.length > 0 && allowed.length === 0 };
-}
+export const MAX_RESULTS = 12;
 
 export async function searchItunes(raw: string): Promise<SearchResult> {
   const q = expandNicknames(raw.slice(0, 80));
-  if (!q) return { tracks: [], source: 'itunes', needArtist: false };
+  if (!q) return { tracks: [], source: 'itunes' };
   let hit = cache.get(q);
   if (!hit || Date.now() - hit.at > CACHE_MS) {
     const found = await call(`search?media=music&entity=song&limit=40&term=${encodeURIComponent(q)}`);
     // Collapse duplicate releases of the same song.
     const bySong = new Map<string, Track>();
     for (const t of found) if (!bySong.has(songKey(t))) bySong.set(songKey(t), t);
-    hit = { at: Date.now(), tracks: [...bySong.values()] };
+    hit = { at: Date.now(), tracks: [...bySong.values()].slice(0, MAX_RESULTS) };
     if (cache.size > 2000) cache.clear();
     cache.set(q, hit);
   }
-  return gate(q, hit.tracks, 'itunes');
+  return { tracks: hit.tracks, source: 'itunes' };
 }
 
 export async function lookupItunes(trackId: string): Promise<Track | null> {

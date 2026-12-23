@@ -2,10 +2,11 @@ import { RULES } from '../shared/rules';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, SoloView, Track } from '../shared/types';
 import { Chain } from './chain';
+import { plainStarter } from './daily';
 
 /**
  * One player against the clock, from a song they didn't pick.
- * A miss is a strike and you stay on the same song, so there is no free pick to hide behind.
+ * A miss is a strike, and the game deals a new song to connect to.
  */
 export class Solo {
   status: 'playing' | 'finished' = 'playing';
@@ -15,6 +16,9 @@ export class Solo {
   feed: FeedEntry[] = [];
   finishedAt = 0;
   private chain: Chain;
+  /** the song waiting to be dealt after the next strike */
+  private next!: Track;
+  private dealt = 0;
   private turnStart = 0;
   private deadline = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -25,19 +29,16 @@ export class Solo {
     readonly day: string | null,
     starter: Track,
     graphs: Graphs,
+    private songs: {
+      /** the nth song this run deals; 0 is the starter */
+      at(n: number): [string, string];
+      /** adds the clip and artwork */
+      load(song: [string, string]): Promise<Track>;
+    },
     private hooks: { onChange(run: Solo): void; onFinish(run: Solo): void },
   ) {
     this.chain = new Chain(graphs);
-    this.chain.open(starter);
-    this.feed.push({
-      n: 1,
-      kind: 'play',
-      by: 0,
-      track: starter,
-      points: 0,
-      breakdown: [{ label: day ? "Today's song" : 'Starting song', pts: 0 }],
-      free: true,
-    });
+    this.deal(starter, day ? "Today's song" : 'Starting song');
     this.beginTurn();
   }
 
@@ -62,8 +63,25 @@ export class Solo {
     this.chain.pass();
     this.strikes += 1;
     this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: 0, track, points: 0, breakdown: [], reason });
-    if (this.strikes >= RULES.maxStrikes) this.finish();
-    else this.beginTurn();
+    if (this.strikes >= RULES.maxStrikes) return this.finish();
+    while (this.chain.played(this.next)) this.lineUp();
+    this.deal(this.next, 'New song');
+    this.beginTurn();
+  }
+
+  private deal(track: Track, label: string): void {
+    this.chain.deal(track);
+    this.feed.push({ n: this.feed.length + 1, kind: 'play', by: 0, track, points: 0, breakdown: [{ label, pts: 0 }], free: true });
+    this.lineUp();
+  }
+
+  /** Get the next song ready early, so a strike never waits on Apple. */
+  private lineUp(): void {
+    const song = this.songs.at(++this.dealt);
+    const plain = (this.next = plainStarter(song));
+    this.songs.load(song).then((full) => {
+      if (this.next === plain) this.next = full;
+    }, () => {});
   }
 
   private beginTurn(): void {

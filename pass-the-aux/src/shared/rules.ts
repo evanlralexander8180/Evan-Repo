@@ -348,22 +348,6 @@ export function expandNicknames(query: string): string {
   return q.trim();
 }
 
-/**
- * Does the query name an artist on this track? Words from the title alone don't
- * count, so nobody can type "love" and shop the results for a link.
- */
-export function namesArtist(query: string, t: Pick<Track, 'artist' | 'title'>): boolean {
-  const q = norm(query).split(' ').filter(Boolean);
-  const last = q.at(-1) ?? '';
-  const title = new Set(norm(t.title).split(' '));
-  return trackArtists(t).some((name) => {
-    const parts = name.split(' ');
-    const typed = (p: string) => q.includes(p) || (last.length >= 3 && p.startsWith(last));
-    if (parts.every(typed) && (parts.length > 1 || !title.has(parts[0]))) return true;
-    return parts.some((p) => p.length > 1 && !STOPWORDS.has(p) && !title.has(p) && typed(p));
-  });
-}
-
 /** Standard Elo, K=32. result is 1 for a win by A, 0 for a loss, 0.5 for a draw. */
 export function elo(ra: number, rb: number, result: number): [number, number] {
   const expected = 1 / (1 + 10 ** ((rb - ra) / 400));
