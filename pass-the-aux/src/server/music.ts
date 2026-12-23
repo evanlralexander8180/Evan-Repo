@@ -1,4 +1,4 @@
-import { DEMO_EXTRAS, SAMPLES } from '../../data/samples';
+import { DEMO_TRACKS } from '../../data/demo';
 import { gate, lookupItunes, searchItunes } from '../shared/itunes';
 import { expandNicknames, norm, songKey } from '../shared/rules';
 import type { SearchResult, Track } from '../shared/types';
@@ -22,11 +22,7 @@ const seedTracks: Track[] = [];
     seen.add(key);
     seedTracks.push({ id: `seed:${seedTracks.length + 1}`, artist, title });
   };
-  for (const [a, t, sa, st] of SAMPLES) {
-    add(a, t);
-    add(sa, st);
-  }
-  for (const [a, t] of DEMO_EXTRAS) add(a, t);
+  for (const [artist, title] of DEMO_TRACKS) add(artist, title);
 }
 
 function seedSearch(raw: string): SearchResult {

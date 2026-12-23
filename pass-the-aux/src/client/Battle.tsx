@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { RULES, SAMPLE_LABEL } from '../shared/rules';
-import type { ChatMessage, FeedEntry, RoomView, SampleKind, Track, User } from '../shared/types';
-import { search } from './music';
+import { useEffect, useRef, useState } from 'react';
+import type { ChatMessage, RoomView, User } from '../shared/types';
 import { socket } from './net';
+import { Burned, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
+import { RecapButton } from './Recap';
+import type { Recap } from './share';
 
 const REACTIONS = ['🔥', '😂', '💀', '👏', '🗑️'];
 
@@ -72,8 +73,9 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   }
 
   const me = user ? room.players.findIndex((p) => p.id === user.id) : -1;
-  const live = room.status === 'playing' || room.status === 'voting';
-  const myTurn = room.status === 'playing' && me === room.turn;
+  const live = room.status === 'playing';
+  const myTurn = live && me === room.turn;
+  const lastBy = room.feed.filter((f) => f.kind === 'play').at(-1)?.by ?? 0;
 
   function leave() {
     if (me >= 0 && live && !confirm('Leaving now forfeits the battle. Leave anyway?')) return;
@@ -94,17 +96,30 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
         <Scoreboard room={room} me={me} offset={offset} />
 
         {room.status === 'waiting' && <Waiting room={room} me={me} user={user} needLogin={needLogin} />}
-        {live && <NowPlaying room={room} />}
-        {room.status === 'voting' && room.vote && <Vote room={room} me={me} offset={offset} />}
-        {myTurn && <Picker key={room.feed.length} room={room} />}
-        {live && !myTurn && room.status === 'playing' && (
+        {live && room.current && (
+          <NowPlaying track={room.current} by={lastBy} chip={room.freePlay ? 'Free aux: any song goes' : undefined} />
+        )}
+        {live && !room.current && (
+          <div className="now empty-now">
+            <p>{room.players[room.turn].name} opens with any song.</p>
+          </div>
+        )}
+        {myTurn && (
+          <Picker
+            key={room.feed.length}
+            heading={room.freePlay ? 'You have the aux. Play anything.' : 'Your move. Connect it.'}
+            event="game:play"
+          />
+        )}
+        {live && !myTurn && (
           <p className="status">
             {me >= 0 ? 'Their move. Get your next pick ready.' : `${room.players[room.turn].name} has the aux.`}
           </p>
         )}
         {finished && <Result room={room} me={me} />}
 
-        <Feed room={room} />
+        {live && <Burned links={room.burned} />}
+        <Feed feed={room.feed} names={room.players.map((p) => p.name)} />
       </div>
 
       <aside className="crowd">
@@ -127,16 +142,6 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
 
 /* ---------- pieces ---------- */
 
-function useSecondsLeft(deadline: number | null, offset: number): number {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!deadline) return;
-    const id = setInterval(() => tick((n) => n + 1), 250);
-    return () => clearInterval(id);
-  }, [deadline]);
-  return deadline ? Math.max(0, Math.ceil((deadline - (Date.now() + offset)) / 1000)) : 0;
-}
-
 function Scoreboard({ room, me, offset }: { room: RoomView; me: number; offset: number }) {
   const left = useSecondsLeft(room.status === 'playing' ? room.deadline : null, offset);
   return (
@@ -155,11 +160,7 @@ function Scoreboard({ room, me, offset }: { room: RoomView; me: number; offset: 
                 </div>
                 <div className="score" data-testid={`score-${i}`}>{p.score}</div>
                 <div className="sub">
-                  <span className="strikes" aria-label={`${p.strikes} strikes`}>
-                    {Array.from({ length: RULES.maxStrikes }, (_, k) => (
-                      <i key={k} className={k < p.strikes ? 'hit' : ''} />
-                    ))}
-                  </span>
+                  <Strikes n={p.strikes} />
                   <span>{p.turnsLeft} turns left</span>
                 </div>
               </>
@@ -170,7 +171,7 @@ function Scoreboard({ room, me, offset }: { room: RoomView; me: number; offset: 
         );
       })}
       <div className={`clock ${room.status === 'playing' && left <= 10 ? 'hot' : ''}`} data-testid="clock">
-        {room.status === 'playing' ? left : room.status === 'voting' ? '?' : 'VS'}
+        {room.status === 'playing' ? left : 'VS'}
       </div>
     </div>
   );
@@ -204,200 +205,18 @@ function Waiting({ room, me, user, needLogin }: { room: RoomView; me: number; us
   );
 }
 
-function Art({ track, size }: { track: Track; size: number }) {
-  return track.artwork ? (
-    <img className="art" src={track.artwork} width={size} height={size} alt="" />
-  ) : (
-    <div className="art blank" style={{ width: size, height: size }} aria-hidden="true">♪</div>
-  );
-}
-
-function NowPlaying({ room }: { room: RoomView }) {
-  const audio = useRef<HTMLAudioElement>(null);
-  const [muted, setMuted] = useState(false);
-  const [blocked, setBlocked] = useState(false);
-  const track = room.current;
-
-  useEffect(() => {
-    const el = audio.current;
-    if (!el || !track?.preview) return;
-    el.src = track.preview;
-    el.play().then(() => setBlocked(false), () => setBlocked(true));
-    return () => el.pause();
-  }, [track?.id, track?.preview]);
-
-  if (!track) {
-    return (
-      <div className="now empty-now">
-        <p>{room.players[room.turn].name} opens with any song.</p>
-      </div>
-    );
-  }
-  const by = room.feed.filter((f) => f.kind === 'play').at(-1)?.by ?? 0;
-  return (
-    <div className={`now p${by}`}>
-      <Art track={track} size={96} />
-      <div className="nowtext">
-        <small>On the aux</small>
-        <div className="title" data-testid="current-title">{track.title}</div>
-        <div className="artist">{track.artist}</div>
-        {room.freePlay && room.status === 'playing' && <div className="chip">Free aux: any song goes</div>}
-      </div>
-      <audio ref={audio} muted={muted} />
-      {track.preview ? (
-        <button
-          className="ghost"
-          onClick={() => {
-            if (blocked) audio.current?.play().then(() => setBlocked(false), () => {});
-            else setMuted(!muted);
-          }}
-        >
-          {blocked ? 'Tap for sound' : muted ? 'Unmute' : 'Mute'}
-        </button>
-      ) : (
-        <span className="chip dim">No audio clip</span>
-      )}
-    </div>
-  );
-}
-
-function Picker({ room }: { room: RoomView }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<Track[]>([]);
-  const [source, setSource] = useState<'itunes' | 'demo'>('itunes');
-  const [needArtist, setNeedArtist] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [pick, setPick] = useState<Track | null>(null);
-  const [claim, setClaim] = useState<SampleKind | ''>('');
-  const [sent, setSent] = useState(false);
-  const canClaim = !room.freePlay && !!room.current;
-
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setNeedArtist(false);
-      setSearching(false);
-      return setResults([]);
-    }
-    let stale = false;
-    setSearching(true);
-    const id = setTimeout(() => {
-      search(q)
-        .then((d) => {
-          if (stale) return;
-          setResults(d.tracks);
-          setSource(d.source);
-          setNeedArtist(d.needArtist);
-        })
-        .catch(() => {})
-        .finally(() => !stale && setSearching(false));
-    }, 400);
-    return () => {
-      stale = true;
-      clearTimeout(id);
-    };
-  }, [q]);
-
-  // A refused pick (a repeat, say) leaves the turn open, so unlock the button again.
-  useEffect(() => {
-    const unlock = () => setSent(false);
-    socket.on('oops', unlock);
-    return () => void socket.off('oops', unlock);
-  }, []);
-
-  function send() {
-    if (!pick || sent) return;
-    setSent(true);
-    socket.emit('game:play', { trackId: pick.id, claim: canClaim && claim ? claim : null });
-  }
-
-  return (
-    <div className="panel picker">
-      <h2>{canClaim ? 'Your move. Connect it.' : 'You have the aux. Play anything.'}</h2>
-      <input
-        autoFocus
-        data-testid="search"
-        placeholder="Artist and song, like: outkast hey ya"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setPick(null);
-        }}
-      />
-      {source === 'demo' && results.length > 0 && <p className="hint">Demo catalog. Live search is offline.</p>}
-      <ul className="results">
-        {results.map((t) => (
-          <li key={t.id}>
-            <button className={pick?.id === t.id ? 'on' : ''} onClick={() => {
-                setPick(t);
-                socket.emit('game:pick', t.id);
-              }} data-testid="result">
-              <Art track={t} size={40} />
-              <span>
-                <b>{t.title}</b>
-                <i>{t.artist}</i>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {q.trim().length >= 2 && results.length === 0 && (
-        <p className="hint">
-          {searching
-            ? 'Searching…'
-            : needArtist
-            ? 'Whose song is it? Add the artist to see it.'
-            : source === 'demo'
-              ? 'Song search is busy. Give it a second, then type again.'
-              : 'No songs found.'}
-        </p>
-      )}
-      <div className="send">
-        {canClaim && (
-          <label>
-            Calling a sample?
-            <select value={claim} onChange={(e) => setClaim(e.target.value as SampleKind | '')}>
-              <option value="">No</option>
-              <option value="artist">{SAMPLE_LABEL.artist} (+{RULES.sampleBonus.artist})</option>
-              <option value="shared">{SAMPLE_LABEL.shared} (+{RULES.sampleBonus.shared})</option>
-              <option value="direct">{SAMPLE_LABEL.direct} (+{RULES.sampleBonus.direct})</option>
-            </select>
-          </label>
-        )}
-        <button className="primary" data-testid="play" disabled={!pick || sent} onClick={send}>
-          {pick ? `Play "${pick.title}"` : 'Pick a song'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Vote({ room, me, offset }: { room: RoomView; me: number; offset: number }) {
-  const v = room.vote!;
-  const left = useSecondsLeft(v.deadline, offset);
-  const [voted, setVoted] = useState(false);
-  const canVote = v.mode === 'opponent' ? me === 1 - v.by : me < 0;
-  const cast = (ok: boolean) => {
-    setVoted(true);
-    socket.emit('vote', ok);
+function battleRecap(room: RoomView): Recap {
+  const [a, b] = room.players;
+  const w = room.winner;
+  const headline = w === null || w === -1 ? 'Dead even.' : `${room.players[w].name} takes it.`;
+  return {
+    kicker: 'Battle recap',
+    headline,
+    scores: [a, b],
+    feed: room.feed,
+    hideSongs: false,
+    caption: `Pass the Aux: ${a.name} ${a.score}, ${b.name} ${b.score}. ${headline}`,
   };
-  return (
-    <div className="panel vote">
-      <h2>Sample claim · {left}s</h2>
-      <p>
-        <b className={`p${v.by}`}>{room.players[v.by].name}</b> says <b>{v.track.title}</b> by {v.track.artist} is a{' '}
-        <b>{SAMPLE_LABEL[v.claim].toLowerCase()}</b> link to <b>{room.current?.title}</b>.
-      </p>
-      {canVote && !voted && (
-        <div className="votebtns">
-          <button className="primary" data-testid="vote-yes" onClick={() => cast(true)}>It's real</button>
-          <button className="ghost" data-testid="vote-no" onClick={() => cast(false)}>Cap</button>
-        </div>
-      )}
-      {canVote && voted && <p className="hint">Vote in.</p>}
-      {!canVote && <p className="hint">{v.mode === 'opponent' ? 'The opponent is ruling on it.' : 'The crowd is voting.'}</p>}
-      {v.mode === 'spectators' && <p className="hint">Real {v.yes} · Cap {v.no}</p>}
-    </div>
-  );
 }
 
 function Result({ room, me }: { room: RoomView; me: number }) {
@@ -416,58 +235,12 @@ function Result({ room, me }: { room: RoomView; me: number }) {
           {room.ratingDelta[me]} → {room.players[me].rating}
         </p>
       )}
-      {me >= 0 && full && <button className="primary" onClick={() => socket.emit('game:start')}>Run it back</button>}
+      <div className="recap-actions">
+        {me >= 0 && full && <button className="primary" onClick={() => socket.emit('game:start')}>Run it back</button>}
+        <RecapButton recap={battleRecap(room)} />
+      </div>
       {me >= 0 && !full && <p className="hint">Your opponent left the room.</p>}
     </div>
-  );
-}
-
-function Feed({ room }: { room: RoomView }) {
-  const entries = useMemo(() => [...room.feed].reverse(), [room.feed]);
-  if (!entries.length) return null;
-  return (
-    <ol className="feed">
-      {entries.map((f) => (
-        <FeedRow key={f.n} f={f} name={room.players[f.by]?.name ?? ''} />
-      ))}
-    </ol>
-  );
-}
-
-function FeedRow({ f, name }: { f: FeedEntry; name: string }) {
-  if (f.kind === 'miss') {
-    return (
-      <li className={`row miss p${f.by}`}>
-        <div className="card">
-          <b>Strike on {name}</b>
-          <span>
-            {f.reason}
-            {f.track ? `: ${f.track.title}, ${f.track.artist}` : ''}
-          </span>
-        </div>
-      </li>
-    );
-  }
-  const t = f.track!;
-  return (
-    <li className={`row p${f.by}`}>
-      <div className="card">
-        <Art track={t} size={48} />
-        <div className="cardtext">
-          <b>{t.title}</b>
-          <i>{t.artist}</i>
-          <span className="links">
-            {f.breakdown.map((b, i) => (
-              <span key={i} className={b.pts >= 3 ? 'tag gold' : 'tag'}>
-                {b.label}
-                {b.pts > 0 ? ` +${b.pts}` : ''}
-              </span>
-            ))}
-          </span>
-        </div>
-        <div className="pts">{f.free ? '' : `+${f.points}`}</div>
-      </div>
-    </li>
   );
 }
 

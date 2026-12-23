@@ -1,11 +1,12 @@
-import type { Breakdown, SampleKind, Track } from './types';
+import type { Breakdown, Link, SampleKind, Track } from './types';
 
 export const RULES = {
   turnSeconds: 40,
   turnsPerPlayer: 10,
   maxStrikes: 3,
   speedBonusSeconds: 10,
-  voteSeconds: 15,
+  /** links that complete a solo run */
+  soloLinks: 10,
   points: { artist: 1, title: 2, speed: 1 },
   sampleBonus: { artist: 3, shared: 4, direct: 5 } as Record<SampleKind, number>,
 };
@@ -145,8 +146,23 @@ interface SongRef {
   title: string;
 }
 
+export interface SampleLink {
+  kind: SampleKind;
+  /** the sampled record, or the sampled artist */
+  value: string;
+}
+
+/**
+ * The title used to match sample data. A remix often has its own samples, so it is kept apart from
+ * the original. "Parts 1 & 2" endings are dropped, since streaming services usually leave them off.
+ */
+export function sampleTitle(title: string): string {
+  const base = norm(cleanTitle(title)).replace(/ (parts?|pts?) ([0-9]+|i+)( (and )?([0-9]+|i+))*$/, '');
+  return /\b(re-?mix|megamix|bootleg|mash-?up)\b/i.test(title) ? `${base} remix` : base;
+}
+
 function ref(artist: string, title: string): SongRef {
-  return { artists: trackArtists({ artist, title }), title: norm(cleanTitle(title)) };
+  return { artists: trackArtists({ artist, title }), title: sampleTitle(title) };
 }
 
 function overlap(a: string[], b: string[]): boolean {
@@ -157,15 +173,18 @@ function isSong(r: SongRef, t: SongRef): boolean {
   return r.title === t.title && overlap(r.artists, t.artists);
 }
 
+const recordName = (r: SongRef) => `${r.title} by ${r.artists[0]}`;
+
+/** Documented samples only. If a sample isn't in the data, it doesn't exist as far as scoring goes. */
 export class SampleGraph {
   private byTitle = new Map<string, { song: SongRef; source: SongRef }[]>();
 
-  constructor(rows: SampleRow[]) {
+  constructor(rows: Iterable<SampleRow>) {
     for (const [a, t, sa, st] of rows) {
       const entry = { song: ref(a, t), source: ref(sa, st) };
-      const list = this.byTitle.get(entry.song.title) ?? [];
-      list.push(entry);
-      this.byTitle.set(entry.song.title, list);
+      const list = this.byTitle.get(entry.song.title);
+      if (list) list.push(entry);
+      else this.byTitle.set(entry.song.title, [entry]);
     }
   }
 
@@ -173,18 +192,23 @@ export class SampleGraph {
     return (this.byTitle.get(t.title) ?? []).filter((e) => isSong(e.song, t)).map((e) => e.source);
   }
 
-  /** The strongest verified sample link between two tracks, if any. */
-  link(a: Track, b: Track): SampleKind | null {
+  /** Every sample link between two tracks, strongest first. */
+  links(a: Pick<Track, 'artist' | 'title'>, b: Pick<Track, 'artist' | 'title'>): SampleLink[] {
     const ra = ref(a.artist, a.title);
     const rb = ref(b.artist, b.title);
     const sa = this.sourcesOf(ra);
     const sb = this.sourcesOf(rb);
-    if (sa.some((s) => isSong(s, rb)) || sb.some((s) => isSong(s, ra))) return 'direct';
-    if (sa.some((x) => sb.some((y) => isSong(x, y)))) return 'shared';
-    if (sa.some((s) => overlap(s.artists, rb.artists)) || sb.some((s) => overlap(s.artists, ra.artists))) {
-      return 'artist';
+    const out: SampleLink[] = [];
+    if (sa.some((s) => isSong(s, rb))) out.push({ kind: 'direct', value: recordName(rb) });
+    if (sb.some((s) => isSong(s, ra))) out.push({ kind: 'direct', value: recordName(ra) });
+    for (const x of sa) if (sb.some((y) => isSong(x, y))) out.push({ kind: 'shared', value: recordName(x) });
+    for (const [sources, other] of [[sa, rb], [sb, ra]] as const) {
+      for (const s of sources) {
+        const artist = s.artists.find((n) => other.artists.includes(n));
+        if (artist) out.push({ kind: 'artist', value: artist });
+      }
     }
-    return null;
+    return out;
   }
 }
 
@@ -213,12 +237,6 @@ export class GroupGraph {
 
 /* ---------- linking and scoring ---------- */
 
-/** A link a turn can ride. "beyonce / destinys child" is a group link. */
-export interface Link {
-  kind: 'artist' | 'group' | 'title';
-  value: string;
-}
-
 export interface Graphs {
   samples: SampleGraph;
   groups: GroupGraph;
@@ -229,23 +247,29 @@ export interface Evaluation {
   /** member and group pairs, in alphabetical order so both directions are the same link */
   groups: string[];
   words: string[];
-  sample: SampleKind | null;
-  /** a link existed but was blocked by the no-repeat-link rule */
+  sample: SampleLink | null;
+  /** links that existed but were already burned */
   blocked: string | null;
 }
 
-/** `last` holds every base link the previous turn scored with. None of them can be ridden again right away. */
-export function evaluate(prev: Track, next: Track, last: Link[], graphs: Graphs): Evaluation {
+export const LINK_NAME: Record<Link['kind'], string> = {
+  artist: 'artist',
+  group: 'group',
+  title: 'word',
+  sample: 'sample',
+};
+
+/** `burned` holds every link that has scored so far. A link works once per match, for either player. */
+export function evaluate(prev: Track, next: Track, burned: Link[], graphs: Graphs): Evaluation {
   const pa = trackArtists(prev);
   const na = trackArtists(next);
   const pw = titleWords(prev.title);
-  const blocked: string[] = [];
-  const open = (kind: Link['kind'], values: string[]) =>
-    values.filter((value) => {
-      const repeat = last.some((l) => l.kind === kind && l.value === value);
-      if (repeat) blocked.push(`${kind === 'title' ? 'word' : kind} "${value}"`);
-      return !repeat;
-    });
+  const blocked = new Set<string>();
+  const open = (kind: Link['kind'], value: string) => {
+    const gone = burned.some((l) => l.kind === kind && l.value === value);
+    if (gone) blocked.add(`${LINK_NAME[kind]} "${value}"`);
+    return !gone;
+  };
   const pairs = new Set<string>();
   for (const a of pa) {
     for (const b of na) {
@@ -253,11 +277,11 @@ export function evaluate(prev: Track, next: Track, last: Link[], graphs: Graphs)
     }
   }
   return {
-    artists: open('artist', na.filter((a) => pa.includes(a))),
-    groups: open('group', [...pairs]),
-    words: open('title', titleWords(next.title).filter((w) => pw.includes(w))),
-    sample: graphs.samples.link(prev, next),
-    blocked: blocked.length ? blocked.join(', ') : null,
+    artists: na.filter((a) => pa.includes(a) && open('artist', a)),
+    groups: [...pairs].filter((p) => open('group', p)),
+    words: titleWords(next.title).filter((w) => pw.includes(w) && open('title', w)),
+    sample: graphs.samples.links(prev, next).find((l) => open('sample', l.value)) ?? null,
+    blocked: blocked.size ? [...blocked].join(', ') : null,
   };
 }
 
@@ -268,8 +292,7 @@ export interface Score {
 }
 
 /** Returns null when there is no valid connection at all. */
-export function score(ev: Evaluation, elapsedSeconds: number, approvedClaim: SampleKind | null = null): Score | null {
-  const sample = ev.sample ?? approvedClaim;
+export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
   const breakdown: Breakdown[] = [];
   const links: Link[] = [];
   if (ev.words.length) {
@@ -284,11 +307,10 @@ export function score(ev: Evaluation, elapsedSeconds: number, approvedClaim: Sam
     breakdown.push({ label: `Group member: ${ev.groups[0]}`, pts: RULES.points.artist });
     links.push({ kind: 'group', value: ev.groups[0] });
   }
-  if (sample) {
-    breakdown.push({
-      label: SAMPLE_LABEL[sample] + (ev.sample ? '' : ' (voted in)'),
-      pts: RULES.sampleBonus[sample],
-    });
+  if (ev.sample) {
+    const { kind, value } = ev.sample;
+    breakdown.push({ label: `${SAMPLE_LABEL[kind]}: ${value}`, pts: RULES.sampleBonus[kind] });
+    links.push({ kind: 'sample', value });
   }
   if (!breakdown.length) return null;
   if (elapsedSeconds <= RULES.speedBonusSeconds) breakdown.push({ label: 'Quick draw', pts: RULES.points.speed });

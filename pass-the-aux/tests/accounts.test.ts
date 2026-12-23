@@ -47,4 +47,15 @@ describe.each(targets)('accounts on %s', (_name, url) => {
     expect(await db.recentMatches(b.id)).toMatchObject([{ s1: 9, s2: 4, winner: a.id, n1: ace }]);
     expect((await db.leaderboard()).map((u) => u.id)).toEqual(expect.arrayContaining([a.id, b.id]));
   });
+
+  it('keeps one daily run per player per day', async () => {
+    const a = (await db.checkLogin(ace, 'secret123'))!;
+    const day = `test-${tag}`;
+    db.recordDaily(a.id, day, { score: 12, links: 6, strikes: 3, feed: [] });
+    db.recordDaily(a.id, day, { score: 99, links: 10, strikes: 0, feed: [] });
+    const board = await db.daily(day, a.id);
+    expect(board.players).toEqual([{ username: ace, score: 12, links: 6, strikes: 3 }]);
+    expect(board.mine).toMatchObject({ score: 12, feed: [] });
+    expect((await db.daily(day, null)).mine).toBeNull();
+  });
 });

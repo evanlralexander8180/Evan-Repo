@@ -1,6 +1,6 @@
 # Pass the Aux
 
-A live head-to-head music game. Two players trade songs. Every pick has to connect to the last one. Anyone can watch, react, and vote on sample claims.
+A live head-to-head music game. Two players trade songs. Every pick has to connect to the last one. Anyone can watch, chat, and react. No opponent around? Run the daily chain.
 
 ## Run it
 
@@ -40,9 +40,17 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - 40 seconds a turn, 10 turns each. The opener is a free pick.
 - No connection, or no answer in time, is a strike. The opponent then gets a free pick. Three strikes loses the match.
 - Search needs an artist. Title words alone return nothing.
-- No repeating a song in a match. No link that scored last turn (artist, group, or title word) can be used again on the next one.
-- Sample bonuses are checked against the sample graph. A player can also call a sample the graph doesn't know. Spectators vote on it. With no spectators, the opponent rules, and silence lets it stand. A rejected claim with no other link is a strike.
+- No repeating a song in a match.
+- Links burn. Once an artist, group link, title word, or sample scores, it is dead for both players until the match ends. A free pick does not reset it.
+- Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
+
+### Solo
+
+- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 3 strikes. A miss keeps you on the same song. One run per account per day, new song at midnight Eastern.
+- **Practice:** same rules, random starting song, nothing recorded.
+
+After a battle or a solo run, **Share recap** makes a story-sized picture. Daily recaps hide the songs so they don't give away answers.
 
 All numbers live in `RULES` in `src/shared/rules.ts`.
 
@@ -50,24 +58,34 @@ All numbers live in `RULES` in `src/shared/rules.ts`.
 
 ```
 src/shared/rules.ts   link detection, scoring, sample graph, Elo (pure, tested)
-src/server/game.ts    Room: the turn state machine, timers, votes
+src/server/chain.ts   burned links and song repeats, shared by battles and solo
+src/server/game.ts    Room: a live battle, turns and timers
+src/server/solo.ts    a solo run
+src/server/daily.ts   the daily starting song
 src/server/index.ts   HTTP API, auth, Socket.IO events, lobby
 src/server/music.ts   backup search, song lookup, demo catalog
 src/server/db.ts      accounts, sessions, match results
 src/server/store.ts   the SQL connection: Postgres or SQLite
 src/shared/itunes.ts  iTunes search, used by browser and server
-src/client/           React app: lobby, battle screen, ranks
-data/samples.ts       starter sample graph and demo catalog
-data/groups.ts        who has been in which group
+src/client/           React app: lobby, battle, solo, ranks, recap picture
+data/samples.tsv      23,000 documented samples (generated, don't edit)
+data/groups.tsv       who has been in which group (generated, don't edit)
+data/groups-extra.tsv members the build leaves out (edit this one)
+data/starters.ts      starting songs for solo runs
+data/demo.ts          offline demo catalog
 ```
 
 The server owns every rule. Clients send a track id and get back room snapshots.
 
+## Refreshing the music data
+
+Samples and group members come from [MusicBrainz](https://musicbrainz.org), whose core data is public domain (CC0). To rebuild with their latest export (about 8 GB), follow the steps at the top of `scripts/build-data.ts`. A missing sample can be added on MusicBrainz by anyone, and it shows up on the next rebuild.
+
 ## Known limits
 
-- The sample graph is a hand-seeded starter list of about 40 well-known samples. Grow it from MusicBrainz "samples" relationships or the Genius API.
+- MusicBrainz is documented by volunteers and is not complete. Some famous samples are missing, and those score no bonus.
 - Artist names are split on `,` `&` `feat.` to find collaborators. Groups with those characters in the name are protected by a short list in `rules.ts`; an unlisted group could be split wrongly.
-- Group membership is a hand-written list in `data/groups.ts`. A missing group or member means no link. Two members of the same group don't link to each other.
+- Two members of the same group don't link to each other.
 - Accounts are username and password with no email, so there is no password reset yet.
 - One server process holds all live rooms in memory. A restart ends live battles.
 - Audio clips come from Apple's iTunes Search API. Check its terms before any commercial use.

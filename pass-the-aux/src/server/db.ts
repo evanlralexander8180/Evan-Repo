@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import type { User } from '../shared/types';
+import type { DailyBoard, DailyResult, FeedEntry, User } from '../shared/types';
 import type { Statement, Store } from './store';
 
 const USER_COLS = 'id, username, rating, wins, losses, draws';
@@ -93,9 +93,39 @@ export class Accounts {
         ];
       }),
     ];
+    this.save(statements);
+  }
+
+  private save(statements: Statement[]): void {
     this.saving = this.saving
       .then(() => this.store.transaction(statements))
-      .catch((err) => console.error('[match] could not save result:', err));
+      .catch((err) => console.error('[db] could not save a result:', err));
+  }
+
+  /** One run per player per day. A second one is ignored. */
+  recordDaily(userId: number, day: string, run: Omit<DailyResult, 'username'> & { feed: FeedEntry[] }): void {
+    this.save([
+      [
+        `INSERT INTO daily_runs (user_id, day, score, links, strikes, feed, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+        [userId, day, run.score, run.links, run.strikes, JSON.stringify(run.feed), Date.now()],
+      ],
+    ]);
+  }
+
+  async daily(day: string, userId: number | null): Promise<DailyBoard> {
+    await this.saving;
+    const players = await this.store.query<DailyResult>(
+      `SELECT u.username, d.score, d.links, d.strikes FROM daily_runs d JOIN users u ON u.id = d.user_id
+       WHERE d.day = $1 ORDER BY d.score DESC, d.links DESC, d.strikes, d.created_at LIMIT 50`,
+      [day],
+    );
+    const [mine] = await this.store.query<DailyResult & { feed: string }>(
+      `SELECT u.username, d.score, d.links, d.strikes, d.feed FROM daily_runs d JOIN users u ON u.id = d.user_id
+       WHERE d.day = $1 AND d.user_id = $2`,
+      [day, userId],
+    );
+    return { day, players, mine: mine ? { ...mine, feed: JSON.parse(mine.feed) as FeedEntry[] } : null };
   }
 
   async recentMatches(userId: number): Promise<unknown[]> {

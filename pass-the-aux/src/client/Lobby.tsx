@@ -25,7 +25,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
   }, []);
 
   const open = rooms.filter((r) => r.status === 'waiting');
-  const live = rooms.filter((r) => r.status === 'playing' || r.status === 'voting');
+  const live = rooms.filter((r) => r.status === 'playing');
 
   return (
     <div className="lobby">
@@ -79,7 +79,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             </a>
           ))}
           <h2>Open rooms</h2>
-          {open.length === 0 && <p className="empty">Nobody is waiting for an opponent.</p>}
+          {open.length === 0 && <p className="empty">Nobody is waiting for an opponent. <a href="#/solo">Run today's chain</a> while you wait.</p>}
           {open.map((r) => (
             <a key={r.code} className="roomcard" href={`#/room/${r.code}`}>
               <span className="vs">
@@ -106,8 +106,8 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             <li>{RULES.turnSeconds} seconds a turn, {RULES.turnsPerPlayer} turns each.</li>
             <li>No connection or no answer is a strike. {RULES.maxStrikes} strikes and you lose.</li>
             <li>Search by artist. A title alone won't pull anything up.</li>
-            <li>No repeating songs, and no riding the same artist or word twice in a row.</li>
-            <li>Call a sample we can't verify and the crowd votes on it. No crowd, your opponent rules.</li>
+            <li>Links burn. Once an artist, word, or sample scores, it's dead for the match, for both of you.</li>
+            <li>Samples pay only when they're documented in MusicBrainz. No votes, no arguments.</li>
           </ul>
         </div>
       </section>

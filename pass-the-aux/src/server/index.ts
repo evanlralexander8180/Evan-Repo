@@ -3,13 +3,14 @@ import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import { GROUPS } from '../../data/groups';
-import { SAMPLES } from '../../data/samples';
 import { GroupGraph, SampleGraph } from '../shared/rules';
-import type { ChatMessage, SampleKind, User } from '../shared/types';
+import type { ChatMessage, User } from '../shared/types';
+import { randomStarter, starterFor, starterTrack, today } from './daily';
+import { loadGroups, loadSamples } from './data';
 import { Accounts } from './db';
 import { Room, ratingChange } from './game';
 import { getTrack, provider, searchTracks } from './music';
+import { Solo } from './solo';
 import { openStore } from './store';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -21,7 +22,7 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
 const http = createServer(app);
 const io = new Server(http, { destroyUpgrade: false }); // leave Vite's HMR socket alone in dev
-const graphs = { samples: new SampleGraph(SAMPLES), groups: new GroupGraph(GROUPS) };
+const graphs = { samples: new SampleGraph(loadSamples()), groups: new GroupGraph(loadGroups()) };
 const store = await openStore();
 const db = new Accounts(store);
 if (PROD && store.kind === 'sqlite') {
@@ -105,6 +106,11 @@ app.get('/api/me', wrap(async (req, res) => {
 
 app.get('/api/leaderboard', wrap(async (_req, res) => res.json({ players: await db.leaderboard() })));
 
+app.get('/api/daily', wrap(async (req, res) => {
+  const user = await db.userForSession(readCookie(req.headers.cookie, COOKIE));
+  res.json(await db.daily(today(), user?.id ?? null));
+}));
+
 // Host health check. Stays off the database so checks don't keep a sleeping one awake.
 app.get('/api/health', (_req, res) => res.json({ ok: true, accounts: store.kind, music: provider }));
 
@@ -171,10 +177,47 @@ function dropRoom(room: Room): void {
 setInterval(() => {
   for (const room of rooms.values()) {
     const empty = (io.sockets.adapter.rooms.get(`room:${room.code}`)?.size ?? 0) === 0;
-    const live = room.status === 'playing' || room.status === 'voting';
-    if (empty && !live && Date.now() - room.lastActive > 60_000) dropRoom(room);
+    if (empty && room.status !== 'playing' && Date.now() - room.lastActive > 60_000) dropRoom(room);
+  }
+  for (const [id, run] of solos) {
+    if (run.finishedAt && Date.now() - run.finishedAt > 10 * 60_000) solos.delete(id);
   }
 }, 30_000).unref();
+
+/* ---------- solo runs ---------- */
+
+/** One run per player at a time. The clock keeps going if they close the page. */
+const solos = new Map<number, Solo>();
+
+const soloHooks = {
+  onChange(run: Solo) {
+    io.to(`solo:${run.userId}`).emit('solo', run.view());
+  },
+  onFinish(run: Solo) {
+    if (run.day) db.recordDaily(run.userId, run.day, run);
+  },
+};
+
+/** Starts a run, or picks a live one back up. Returns a message when it can't. */
+async function startSolo(userId: number, daily: boolean): Promise<string | null> {
+  const resume = () => {
+    const live = solos.get(userId);
+    // A daily run can't be dodged by starting practice. Practice can be dropped any time.
+    if (live?.status !== 'playing' || (daily && !live.day)) return false;
+    soloHooks.onChange(live);
+    return true;
+  };
+  if (resume()) return null;
+  const day = daily ? today() : null;
+  if (day && (await db.daily(day, userId)).mine) return "You already ran today's chain. A new one drops at midnight Eastern.";
+  const starter = await starterTrack(day ? starterFor(day) : randomStarter());
+  if (resume()) return null; // a second tap got here first
+  solos.get(userId)?.dispose();
+  const run = new Solo(userId, day, starter, graphs, soloHooks);
+  solos.set(userId, run);
+  soloHooks.onChange(run);
+  return null;
+}
 
 /* ---------- sockets ---------- */
 
@@ -184,8 +227,6 @@ interface Session {
   role: 'player' | 'spectator' | null;
   lastChat: number;
 }
-
-const KINDS: SampleKind[] = ['direct', 'shared', 'artist'];
 
 function countSpectators(room: Room): void {
   let n = 0;
@@ -224,6 +265,7 @@ io.on('connection', (socket) => {
   s.code = null;
   s.role = null;
   s.lastChat = 0;
+  if (s.user) socket.join(`solo:${s.user.id}`);
 
   const fail = (msg: string) => socket.emit('oops', msg);
   const room = () => (s.code ? rooms.get(s.code) : undefined);
@@ -297,24 +339,41 @@ io.on('connection', (socket) => {
 
   // The client sends this as soon as a song is selected, so the lookup is done before Play is pressed.
   socket.on('game:pick', (trackId: unknown) => {
-    if (s.role === 'player') void getTrack(String(trackId ?? ''));
+    if (s.user) void getTrack(String(trackId ?? ''));
   });
 
-  socket.on('game:play', async (msg: { trackId?: unknown; claim?: unknown }) => {
+  socket.on('game:play', async (trackId: unknown) => {
     const r = room();
     if (!r || !s.user || s.role !== 'player') return;
-    const track = await getTrack(String(msg?.trackId ?? ''));
+    const track = await getTrack(String(trackId ?? ''));
     if (!track) return fail("Couldn't load that song. Search again.");
-    const claim = KINDS.includes(msg?.claim as SampleKind) ? (msg.claim as SampleKind) : null;
-    const err = r.play(s.user.id, track, claim);
+    const err = r.play(s.user.id, track);
     if (err) fail(err);
   });
 
-  socket.on('vote', (approve: unknown) => {
-    const r = room();
-    if (!r) return;
-    // Logged-in voters are keyed by account so a second tab can't vote twice.
-    const err = r.castVote(s.user ? `u${s.user.id}` : socket.id, s.user?.id ?? null, approve === true);
+  socket.on('solo:start', async (mode: unknown) => {
+    if (!s.user) return fail('Log in to run a chain.');
+    try {
+      const err = await startSolo(s.user.id, mode === 'daily');
+      if (err) fail(err);
+    } catch (err) {
+      console.error('[solo] could not start', err);
+      fail("Can't reach the database. Try again in a moment.");
+    }
+  });
+
+  /** Sent when the page opens: shows a run that is still going, or null. */
+  socket.on('solo:resume', () => {
+    const run = s.user ? solos.get(s.user.id) : undefined;
+    socket.emit('solo', run?.status === 'playing' ? run.view() : null);
+  });
+
+  socket.on('solo:play', async (trackId: unknown) => {
+    const run = s.user ? solos.get(s.user.id) : undefined;
+    if (!run) return fail('That run is over. Start a new one.');
+    const track = await getTrack(String(trackId ?? ''));
+    if (!track) return fail("Couldn't load that song. Search again.");
+    const err = run.play(track);
     if (err) fail(err);
   });
 

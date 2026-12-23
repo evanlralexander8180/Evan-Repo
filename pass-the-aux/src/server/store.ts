@@ -48,6 +48,16 @@ function schema(id: string): string {
     winner INTEGER,
     feed TEXT NOT NULL,
     created_at BIGINT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS daily_runs (
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    day TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    links INTEGER NOT NULL,
+    strikes INTEGER NOT NULL,
+    feed TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, day)
   );`;
 }
 

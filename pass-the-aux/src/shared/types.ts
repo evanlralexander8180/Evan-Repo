@@ -43,17 +43,13 @@ export interface PlayerView {
   connected: boolean;
 }
 
-export interface VoteView {
-  by: number;
-  track: Track;
-  claim: SampleKind;
-  deadline: number;
-  mode: 'spectators' | 'opponent';
-  yes: number;
-  no: number;
+/** A connection a pick scored with. "beyonce / destinys child" is a group link. */
+export interface Link {
+  kind: 'artist' | 'group' | 'title' | 'sample';
+  value: string;
 }
 
-export type RoomStatus = 'waiting' | 'playing' | 'voting' | 'finished';
+export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
 export interface RoomView {
   code: string;
@@ -64,12 +60,39 @@ export interface RoomView {
   deadline: number | null;
   current: Track | null;
   feed: FeedEntry[];
-  vote: VoteView | null;
+  burned: Link[];
   spectators: number;
   /** player index, -1 for a draw, null while the match is live */
   winner: number | null;
   ratingDelta: [number, number] | null;
   now: number;
+}
+
+export interface SoloView {
+  day: string | null;
+  status: 'playing' | 'finished';
+  current: Track;
+  feed: FeedEntry[];
+  burned: Link[];
+  score: number;
+  strikes: number;
+  links: number;
+  deadline: number | null;
+  now: number;
+}
+
+export interface DailyResult {
+  username: string;
+  score: number;
+  links: number;
+  strikes: number;
+}
+
+export interface DailyBoard {
+  day: string;
+  players: DailyResult[];
+  /** the logged-in player's finished run, with its chain */
+  mine: (DailyResult & { feed: FeedEntry[] }) | null;
 }
 
 export interface LobbyRoom {

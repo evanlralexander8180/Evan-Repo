@@ -3,12 +3,14 @@ import type { User } from '../shared/types';
 import { Battle } from './Battle';
 import { Lobby, Ranks } from './Lobby';
 import { api, refreshSocket, socket } from './net';
+import { SoloPage } from './Solo';
 
-type Route = { name: 'lobby' } | { name: 'ranks' } | { name: 'room'; code: string };
+type Route = { name: 'lobby' } | { name: 'ranks' } | { name: 'solo' } | { name: 'room'; code: string };
 
 function readRoute(): Route {
   const m = /^#\/room\/([A-Za-z]{4})$/.exec(location.hash);
   if (m) return { name: 'room', code: m[1].toUpperCase() };
+  if (location.hash === '#/solo') return { name: 'solo' };
   return location.hash === '#/ranks' ? { name: 'ranks' } : { name: 'lobby' };
 }
 
@@ -61,6 +63,7 @@ export function App() {
         </a>
         <nav>
           <a href="#/" className={route.name === 'lobby' ? 'on' : ''}>Battles</a>
+          <a href="#/solo" className={route.name === 'solo' ? 'on' : ''}>Solo</a>
           <a href="#/ranks" className={route.name === 'ranks' ? 'on' : ''}>Ranks</a>
         </nav>
         <div className="who">
@@ -79,6 +82,9 @@ export function App() {
 
       <main>
         {route.name === 'lobby' && <Lobby user={user} needLogin={() => setAuthOpen(true)} />}
+        {route.name === 'solo' && ready && (
+          <SoloPage key={user?.id ?? 0} user={user} needLogin={() => setAuthOpen(true)} />
+        )}
         {route.name === 'ranks' && <Ranks me={user} />}
         {route.name === 'room' && ready && (
           <Battle key={route.code} code={route.code} user={user} needLogin={() => setAuthOpen(true)} onResult={loadMe} />

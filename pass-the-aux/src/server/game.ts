@@ -1,6 +1,7 @@
-import { RULES, evaluate, score, songKey, elo } from '../shared/rules';
-import type { Evaluation, Graphs, Link } from '../shared/rules';
-import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, SampleKind, Track } from '../shared/types';
+import { RULES, elo } from '../shared/rules';
+import type { Graphs } from '../shared/rules';
+import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, Track } from '../shared/types';
+import { Chain } from './chain';
 
 interface Player {
   id: number;
@@ -10,17 +11,6 @@ interface Player {
   strikes: number;
   turnsLeft: number;
   connected: boolean;
-}
-
-interface PendingVote {
-  by: number;
-  track: Track;
-  claim: SampleKind;
-  ev: Evaluation;
-  elapsed: number;
-  deadline: number;
-  mode: 'spectators' | 'opponent';
-  votes: Map<string, boolean>;
 }
 
 export interface RoomHooks {
@@ -37,15 +27,12 @@ export class Room {
   turn = 0;
   freePlay = true;
   deadline: number | null = null;
-  current: Track | null = null;
   feed: FeedEntry[] = [];
   winner: number | null = null;
   ratingDelta: [number, number] | null = null;
   lastActive = Date.now();
 
-  private used = new Set<string>();
-  private lastLinks: Link[] = [];
-  private vote: PendingVote | null = null;
+  private chain: Chain;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private turnStart = 0;
   private starter = 0;
@@ -54,7 +41,9 @@ export class Room {
     readonly code: string,
     private graphs: Graphs,
     private hooks: RoomHooks,
-  ) {}
+  ) {
+    this.chain = new Chain(graphs);
+  }
 
   /* ---------- seats ---------- */
 
@@ -95,7 +84,7 @@ export class Room {
   leave(userId: number): boolean {
     const i = this.indexOf(userId);
     if (i < 0) return false;
-    if (this.status === 'playing' || this.status === 'voting') {
+    if (this.status === 'playing') {
       this.players[i].connected = false;
       this.finish(1 - i);
       return false;
@@ -124,10 +113,7 @@ export class Room {
       p.turnsLeft = RULES.turnsPerPlayer;
     }
     this.feed = [];
-    this.used.clear();
-    this.current = null;
-    this.lastLinks = [];
-    this.vote = null;
+    this.chain = new Chain(this.graphs);
     this.winner = null;
     this.ratingDelta = null;
     this.freePlay = true;
@@ -136,40 +122,20 @@ export class Room {
     return null;
   }
 
-  play(userId: number, track: Track, claim: SampleKind | null): string | null {
+  play(userId: number, track: Track): string | null {
     if (this.status !== 'playing') return 'No turn is open right now.';
     const pi = this.indexOf(userId);
     if (pi !== this.turn) return "It's not your turn.";
-    const key = songKey(track);
-    if (this.used.has(key)) return 'That song was already played this match. Pick another.';
-    const elapsed = (Date.now() - this.turnStart) / 1000;
+    if (this.chain.played(track)) return 'That song was already played this match. Pick another.';
 
-    if (this.freePlay || !this.current) {
-      this.accept(pi, track, 0, [{ label: 'Free aux', pts: 0 }], [], true);
+    if (this.freePlay || !this.chain.current) {
+      this.chain.open(track);
+      this.accept(pi, track, 0, [{ label: 'Free aux', pts: 0 }], true);
       return null;
     }
-    const ev = evaluate(this.current, track, this.lastLinks, this.graphs);
-    if (!ev.sample && claim) {
-      this.openVote(pi, track, claim, ev, elapsed);
-      return null;
-    }
-    this.settle(pi, track, ev, elapsed, null);
-    return null;
-  }
-
-  castVote(voterKey: string, userId: number | null, approve: boolean): string | null {
-    const v = this.vote;
-    if (this.status !== 'voting' || !v) return 'There is no vote open.';
-    const pi = userId === null ? -1 : this.indexOf(userId);
-    if (v.mode === 'opponent') {
-      if (pi !== 1 - v.by) return 'Only the opponent rules on this claim.';
-      v.votes.set(voterKey, approve);
-      this.closeVote();
-      return null;
-    }
-    if (pi >= 0) return 'The crowd rules on this one.';
-    v.votes.set(voterKey, approve);
-    this.changed();
+    const result = this.chain.connect(track, (Date.now() - this.turnStart) / 1000);
+    if (result.ok) this.accept(pi, track, result.score.points, result.score.breakdown, false);
+    else this.miss(pi, result.reason, track);
     return null;
   }
 
@@ -181,63 +147,13 @@ export class Room {
     this.changed();
   }
 
-  private openVote(pi: number, track: Track, claim: SampleKind, ev: Evaluation, elapsed: number): void {
-    this.status = 'voting';
-    this.deadline = Date.now() + RULES.voteSeconds * 1000;
-    this.vote = {
-      by: pi,
-      track,
-      claim,
-      ev,
-      elapsed,
-      deadline: this.deadline,
-      mode: this.spectators > 0 ? 'spectators' : 'opponent',
-      votes: new Map(),
-    };
-    this.setTimer(RULES.voteSeconds * 1000, () => this.closeVote());
-    this.changed();
-  }
-
-  private closeVote(): void {
-    const v = this.vote;
-    if (!v) return;
-    const yes = [...v.votes.values()].filter(Boolean).length;
-    const no = v.votes.size - yes;
-    // The crowd needs a majority. A silent opponent lets the claim stand.
-    const approved = v.mode === 'opponent' ? v.votes.size === 0 || yes > 0 : yes > no;
-    this.vote = null;
-    this.status = 'playing';
-    this.settle(v.by, v.track, v.ev, v.elapsed, approved ? v.claim : null, approved ? null : 'Sample claim shot down');
-  }
-
-  private settle(
-    pi: number,
-    track: Track,
-    ev: Evaluation,
-    elapsed: number,
-    approved: SampleKind | null,
-    missReason: string | null = null,
-  ): void {
-    const s = score(ev, elapsed, approved);
-    if (!s) {
-      const why = missReason ?? (ev.blocked ? `Same link twice in a row (${ev.blocked})` : 'No connection');
-      this.miss(pi, why, track);
-      return;
-    }
-    this.accept(pi, track, s.points, s.breakdown, s.links, false);
-  }
-
   private accept(
     pi: number,
     track: Track,
     points: number,
     breakdown: FeedEntry['breakdown'],
-    links: Link[],
     free: boolean,
   ): void {
-    this.used.add(songKey(track));
-    this.current = track;
-    this.lastLinks = links;
     this.freePlay = false;
     this.players[pi].score += points;
     this.feed.push({ n: this.feed.length + 1, kind: 'play', by: pi, track, points, breakdown, free });
@@ -253,9 +169,8 @@ export class Room {
       this.finish(1 - pi);
       return;
     }
-    // A miss hands the opponent the aux with a free pick.
+    // A miss hands the opponent the aux with a free pick. Burned links stay burned.
     this.freePlay = true;
-    this.lastLinks = [];
     this.endTurn(pi);
   }
 
@@ -274,7 +189,6 @@ export class Room {
     this.status = 'finished';
     this.winner = winner;
     this.deadline = null;
-    this.vote = null;
     this.ratingDelta = this.hooks.onFinish(this);
     if (this.ratingDelta) this.players.forEach((p, i) => (p.rating += this.ratingDelta![i]));
     this.changed();
@@ -302,8 +216,6 @@ export class Room {
   }
 
   view(): RoomView {
-    const v = this.vote;
-    const yes = v ? [...v.votes.values()].filter(Boolean).length : 0;
     return {
       code: this.code,
       status: this.status,
@@ -311,11 +223,9 @@ export class Room {
       turn: this.turn,
       freePlay: this.freePlay,
       deadline: this.deadline,
-      current: this.current,
+      current: this.chain.current,
       feed: this.feed,
-      vote: v
-        ? { by: v.by, track: v.track, claim: v.claim, deadline: v.deadline, mode: v.mode, yes, no: v.votes.size - yes }
-        : null,
+      burned: this.chain.burned,
       spectators: this.spectators,
       winner: this.winner,
       ratingDelta: this.ratingDelta,
