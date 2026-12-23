@@ -59,6 +59,7 @@ export class Solo {
   }
 
   private miss(reason: string, track?: Track): void {
+    this.chain.pass();
     this.strikes += 1;
     this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: 0, track, points: 0, breakdown: [], reason });
     if (this.strikes >= RULES.maxStrikes) this.finish();
@@ -92,7 +93,7 @@ export class Solo {
       status: this.status,
       current: this.chain.current!,
       feed: this.feed,
-      burned: this.chain.burned,
+      blocked: this.chain.blocked(),
       score: this.score,
       strikes: this.strikes,
       links: this.links,

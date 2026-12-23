@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GroupGraph, RULES, SampleGraph, elo, evaluate, expandNicknames, namesArtist, score, songKey, titleWords, trackArtists } from '../src/shared/rules';
 import { loadGroups, loadSamples } from '../src/server/data';
+import { Chain } from '../src/server/chain';
 import { Room } from '../src/server/game';
 import { Solo } from '../src/server/solo';
 import { starterFor, today } from '../src/server/daily';
 import type { SampleRow } from '../src/shared/rules';
-import type { Track } from '../src/shared/types';
+import type { BlockedLink, Link, Track } from '../src/shared/types';
 
 const SAMPLES: SampleRow[] = [
   ['Kanye West', 'Stronger', 'Daft Punk', 'Harder, Better, Faster, Stronger'],
@@ -22,6 +23,7 @@ const graphs = {
     ['N.W.A.', 'Ice Cube'],
   ]),
 };
+const closed = (links: Link[]): BlockedLink[] => links.map((l) => ({ ...l, turnsLeft: null }));
 const t = (artist: string, title: string): Track => ({ id: `${artist}-${title}`, artist, title });
 
 describe('artists', () => {
@@ -69,8 +71,8 @@ describe('links and scoring', () => {
   it('returns null with no connection', () => {
     expect(score(evaluate(t('Drake', 'Passionfruit'), t('Queen', "Don't Stop Me Now"), [], graphs), 30)).toBeNull();
   });
-  it('blocks a burned link', () => {
-    const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), [{ kind: 'artist', value: 'drake' }], graphs);
+  it('blocks a link that is off limits', () => {
+    const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), closed([{ kind: 'artist', value: 'drake' }]), graphs);
     expect(score(ev, 30)).toBeNull();
     expect(ev.blocked).toContain('drake');
   });
@@ -100,8 +102,8 @@ describe('links and scoring', () => {
   it('burns a sampled record and a sampled artist', () => {
     const first = score(evaluate(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'), [], graphs), 30)!;
     expect(first.links).toEqual([{ kind: 'sample', value: 'genius of love by tom tom club' }]);
-    expect(score(evaluate(t('Latto', 'Big Energy'), t('Mariah Carey', 'Fantasy'), first.links, graphs), 30)).toBeNull();
-    const artist = [{ kind: 'sample' as const, value: 'stevie wonder' }];
+    expect(score(evaluate(t('Latto', 'Big Energy'), t('Mariah Carey', 'Fantasy'), closed(first.links), graphs), 30)).toBeNull();
+    const artist = closed([{ kind: 'sample', value: 'stevie wonder' }]);
     expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), artist, graphs), 30)).toBeNull();
   });
   it('elo is zero-sum', () => {
@@ -124,16 +126,79 @@ describe('group links', () => {
   });
   it('blocks bouncing between a member and the group', () => {
     const first = score(evaluate(beyonce, dc, [], graphs), 30)!;
-    const back = evaluate(dc, t('Beyoncé', 'Formation'), first.links, graphs);
+    const back = evaluate(dc, t('Beyoncé', 'Formation'), closed(first.links), graphs);
     expect(score(back, 30)).toBeNull();
     expect(back.blocked).toContain('group');
   });
 });
 
-describe('burning', () => {
-  it('burns every link a pick scored, not only the title word', () => {
-    const last = score(evaluate(t('Beyoncé', 'Love On Top'), t('Beyoncé', 'Drunk in Love'), [], graphs), 30)!.links;
-    expect(score(evaluate(t('Beyoncé', 'Drunk in Love'), t('Beyoncé', 'Halo'), last, graphs), 30)).toBeNull();
+describe('back to back limits', () => {
+  const drake = (n: number) => t('Drake', `Song${n}`);
+  function drakeTwice() {
+    const chain = new Chain(graphs);
+    chain.open(drake(0));
+    expect(chain.connect(drake(1), 30).ok).toBe(true);
+    expect(chain.blocked()).toEqual([]);
+    expect(chain.connect(drake(2), 30).ok).toBe(true);
+    return chain;
+  }
+
+  it('lets an artist score twice in a row, then rests it for exactly 3 turns', () => {
+    const chain = drakeTwice();
+    for (const turnsLeft of [3, 2, 1]) {
+      expect(chain.blocked()).toEqual([{ kind: 'artist', value: 'drake', turnsLeft }]);
+      const s = turnsLeft === 1 ? '' : 's';
+      expect(chain.connect(drake(3), 30)).toEqual({
+        ok: false,
+        reason: `Off limits: artist "drake" for ${turnsLeft} more turn${s}`,
+      });
+      chain.pass();
+    }
+    expect(chain.blocked()).toEqual([]);
+    expect(chain.connect(drake(3), 30).ok).toBe(true);
+  });
+
+  it('works the same for a title word', () => {
+    const chain = new Chain(graphs);
+    chain.open(t('A', 'Love One'));
+    expect(chain.connect(t('B', 'Love Two'), 30).ok).toBe(true);
+    expect(chain.connect(t('C', 'Love Three'), 30).ok).toBe(true);
+    expect(chain.connect(t('D', 'Love Four'), 30).ok).toBe(false);
+  });
+
+  it('starts the count over when something else scores in between', () => {
+    const chain = new Chain(graphs);
+    chain.open(t('Drake', 'Alpha'));
+    chain.connect(t('Drake', 'Bravo'), 30); // drake 1
+    chain.connect(t('Future', 'Bravo Charlie'), 30); // the word, not drake
+    chain.connect(t('Future & Drake', 'Delta'), 30);
+    chain.connect(t('Drake', 'Echo'), 30); // drake 1 again
+    expect(chain.blocked()).toEqual([]);
+  });
+
+  it('counts across a miss, since nothing else connected', () => {
+    const chain = new Chain(graphs);
+    chain.open(drake(0));
+    chain.connect(drake(1), 30);
+    chain.pass();
+    chain.connect(drake(2), 30);
+    expect(chain.blocked()).toMatchObject([{ value: 'drake', turnsLeft: 3 }]);
+  });
+
+  it('still allows a pick that has another open link', () => {
+    const chain = drakeTwice();
+    const result = chain.connect(t('Drake', 'Song2 Again'), 30);
+    expect(result).toMatchObject({ ok: true, score: { points: 2 } }); // the word only
+  });
+
+  it('keeps samples and group links to once a match', () => {
+    const chain = new Chain(graphs);
+    chain.open(t('Kanye West', 'Stronger'));
+    chain.connect(t('Daft Punk', 'Harder, Better, Faster, Stronger'), 30);
+    chain.open(t('Beyoncé', 'Halo'));
+    chain.connect(t("Destiny's Child", 'Say My Name'), 30);
+    for (let i = 0; i < 10; i++) chain.pass();
+    expect(chain.blocked().map((l) => [l.kind, l.turnsLeft])).toEqual([['sample', null], ['group', null]]);
   });
 });
 
@@ -185,43 +250,48 @@ describe('room', () => {
     vi.useRealTimers();
   });
 
-  it('strikes on timeout and ends the match at three strikes', () => {
+  it('strikes on timeout and ends the match at five strikes', () => {
     vi.useFakeTimers();
     const { room, onFinish } = setup();
     room.start(1);
-    // player 0 times out three times; player 1 times out twice in between
-    for (let i = 0; i < 5; i++) vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5);
+    // player 0 times out five times; player 1 times out four times in between
+    expect(RULES.maxStrikes).toBe(5);
+    for (let i = 0; i < 8; i++) vi.advanceTimersByTime(RULES.turnSeconds * 1000);
+    expect(room.status).toBe('playing');
+    for (let i = 0; i < 1; i++) vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5);
     expect(room.status).toBe('finished');
     expect(room.winner).toBe(1);
     expect(onFinish).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
 
-  it('keeps a link burned for both players for the whole match, even after a free pick', () => {
+  it('holds a link off limits for both players, through misses and free picks', () => {
     vi.useFakeTimers();
     const { room } = setup();
     room.start(1);
     room.play(1, t('Drake', "God's Plan"));
-    room.play(2, t('Drake', 'Passionfruit')); // burns drake
-    room.play(1, t('Queen', "Don't Stop Me Now")); // strike
-    room.play(2, t('Drake', 'Controlla')); // free pick
-    room.play(1, t('Drake', 'Nonstop')); // drake is dead
-    expect(room.players[0].strikes).toBe(2);
-    expect(room.feed.at(-1)!.reason).toBe('Already burned: artist "drake"');
-    expect(room.view().burned).toEqual([{ kind: 'artist', value: 'drake' }]);
+    room.play(2, t('Drake', 'Passionfruit'));
+    room.play(1, t('Drake', 'Controlla')); // second in a row
+    room.play(2, t('Drake', 'Nonstop')); // strike, turn 1 of the rest
+    expect(room.feed.at(-1)!.reason).toBe('Off limits: artist "drake" for 3 more turns');
+    room.play(1, t('Drake', 'Laugh Now')); // free pick, turn 2
+    room.play(2, t('Drake', 'Nonstop')); // strike, turn 3
+    expect(room.players[1].strikes).toBe(2);
+    expect(room.view().blocked).toEqual([]);
     room.dispose();
     vi.useRealTimers();
   });
 
-  it('clears burned links on a rematch', () => {
+  it('opens everything up on a rematch', () => {
     const { room } = setup();
     room.start(1);
-    room.play(1, t('Drake', "God's Plan"));
-    room.play(2, t('Drake', 'Passionfruit'));
+    room.play(1, t('Kanye West', 'Stronger'));
+    room.play(2, t('Daft Punk', 'Harder, Better, Faster, Stronger'));
+    expect(room.view().blocked).toHaveLength(1);
     room.leave(2);
     room.join(users[1]);
     room.start(1);
-    expect(room.view().burned).toEqual([]);
+    expect(room.view().blocked).toEqual([]);
     room.dispose();
   });
 
@@ -254,7 +324,7 @@ describe('solo', () => {
     return { solo, onFinish };
   }
 
-  it('stays on the same song after a miss and ends on three strikes', () => {
+  it('stays on the same song after a miss and ends on five strikes', () => {
     vi.useFakeTimers();
     const { solo, onFinish } = run();
     solo.play(t('Queen', "Don't Stop Me Now"));
@@ -262,7 +332,9 @@ describe('solo', () => {
     solo.play(t('Drake', 'Passionfruit'));
     expect(solo.view()).toMatchObject({ score: 2, links: 1, strikes: 1 });
     expect(solo.play(t('Drake', "God's Plan"))).toMatch(/already in your chain/i);
-    vi.advanceTimersByTime(RULES.turnSeconds * 2000 + 5);
+    vi.advanceTimersByTime(RULES.turnSeconds * 3000 + 5);
+    expect(solo.status).toBe('playing');
+    vi.advanceTimersByTime(RULES.turnSeconds * 1000);
     expect(solo.status).toBe('finished');
     expect(onFinish).toHaveBeenCalledOnce();
     expect(solo.play(t('Drake', 'Nonstop'))).toMatch(/over/i);

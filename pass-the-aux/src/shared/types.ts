@@ -49,6 +49,12 @@ export interface Link {
   value: string;
 }
 
+/** A link that can't score right now. */
+export interface BlockedLink extends Link {
+  /** turns until it opens up again, or null if it's gone for the match */
+  turnsLeft: number | null;
+}
+
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
 export interface RoomView {
@@ -60,7 +66,7 @@ export interface RoomView {
   deadline: number | null;
   current: Track | null;
   feed: FeedEntry[];
-  burned: Link[];
+  blocked: BlockedLink[];
   spectators: number;
   /** player index, -1 for a draw, null while the match is live */
   winner: number | null;
@@ -73,7 +79,7 @@ export interface SoloView {
   status: 'playing' | 'finished';
   current: Track;
   feed: FeedEntry[];
-  burned: Link[];
+  blocked: BlockedLink[];
   score: number;
   strikes: number;
   links: number;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RULES } from '../shared/rules';
 import type { DailyBoard, FeedEntry, SoloView, User } from '../shared/types';
 import { api, socket } from './net';
-import { Burned, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
+import { Blocked, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
 import { symbols, type Recap } from './share';
 
@@ -134,7 +134,7 @@ function Run({ run, offset }: { run: SoloView; offset: number }) {
       </div>
       <NowPlaying track={run.current} by={0} />
       <Picker key={run.feed.length} heading="Connect it." event="solo:play" />
-      <Burned links={run.burned} />
+      <Blocked links={run.blocked} />
       <Feed feed={run.feed} names={['you']} />
     </div>
   );

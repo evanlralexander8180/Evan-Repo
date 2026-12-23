@@ -38,16 +38,17 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 | Bonus: one song samples the other | +5 |
 
 - 40 seconds a turn, 10 turns each. The opener is a free pick.
-- No connection, or no answer in time, is a strike. The opponent then gets a free pick. Three strikes loses the match.
+- No connection, or no answer in time, is a strike. The opponent then gets a free pick. Five strikes loses the match.
 - Search needs an artist. Title words alone return nothing.
 - No repeating a song in a match.
-- Links burn. Once an artist, group link, title word, or sample scores, it is dead for both players until the match ends. A free pick does not reset it.
+- The same artist or title word can score twice in a row, by either player. After that it is off limits to both for the next 3 turns, counting every turn (misses too), then it comes back.
+- Samples and group links work once per match.
 - Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
 
 ### Solo
 
-- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 3 strikes. A miss keeps you on the same song. One run per account per day, new song at midnight Eastern.
+- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 5 strikes. A miss keeps you on the same song. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
 After a battle or a solo run, **Share recap** makes a story-sized picture. Daily recaps hide the songs so they don't give away answers.
@@ -58,7 +59,7 @@ All numbers live in `RULES` in `src/shared/rules.ts`.
 
 ```
 src/shared/rules.ts   link detection, scoring, sample graph, Elo (pure, tested)
-src/server/chain.ts   burned links and song repeats, shared by battles and solo
+src/server/chain.ts   which links are off limits, song repeats, shared by battles and solo
 src/server/game.ts    Room: a live battle, turns and timers
 src/server/solo.ts    a solo run
 src/server/daily.ts   the daily starting song

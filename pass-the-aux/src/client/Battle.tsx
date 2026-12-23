@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage, RoomView, User } from '../shared/types';
 import { socket } from './net';
-import { Burned, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
+import { Blocked, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
 import type { Recap } from './share';
 
@@ -118,7 +118,7 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
         )}
         {finished && <Result room={room} me={me} />}
 
-        {live && <Burned links={room.burned} />}
+        {live && <Blocked links={room.blocked} />}
         <Feed feed={room.feed} names={room.players.map((p) => p.name)} />
       </div>
 

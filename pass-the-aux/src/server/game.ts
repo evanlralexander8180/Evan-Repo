@@ -162,6 +162,7 @@ export class Room {
 
   private miss(pi: number, reason: string, track?: Track): void {
     if (this.status !== 'playing') return;
+    this.chain.pass();
     const p = this.players[pi];
     p.strikes += 1;
     this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: pi, track, points: 0, breakdown: [], reason });
@@ -169,7 +170,7 @@ export class Room {
       this.finish(1 - pi);
       return;
     }
-    // A miss hands the opponent the aux with a free pick. Burned links stay burned.
+    // A miss hands the opponent the aux with a free pick. Links that are off limits stay that way.
     this.freePlay = true;
     this.endTurn(pi);
   }
@@ -225,7 +226,7 @@ export class Room {
       deadline: this.deadline,
       current: this.chain.current,
       feed: this.feed,
-      burned: this.chain.burned,
+      blocked: this.chain.blocked(),
       spectators: this.spectators,
       winner: this.winner,
       ratingDelta: this.ratingDelta,

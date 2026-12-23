@@ -1,9 +1,13 @@
-import type { Breakdown, Link, SampleKind, Track } from './types';
+import type { BlockedLink, Breakdown, Link, SampleKind, Track } from './types';
 
 export const RULES = {
   turnSeconds: 40,
   turnsPerPlayer: 10,
-  maxStrikes: 3,
+  maxStrikes: 5,
+  /** times one artist or title word can score back to back before it has to rest */
+  maxInARow: 2,
+  /** turns it rests, counting both players */
+  restTurns: 3,
   speedBonusSeconds: 10,
   /** links that complete a solo run */
   soloLinks: 10,
@@ -248,7 +252,7 @@ export interface Evaluation {
   groups: string[];
   words: string[];
   sample: SampleLink | null;
-  /** links that existed but were already burned */
+  /** links that existed but are off limits right now */
   blocked: string | null;
 }
 
@@ -259,16 +263,19 @@ export const LINK_NAME: Record<Link['kind'], string> = {
   sample: 'sample',
 };
 
-/** `burned` holds every link that has scored so far. A link works once per match, for either player. */
-export function evaluate(prev: Track, next: Track, burned: Link[], graphs: Graphs): Evaluation {
+/** `closed` holds the links that can't score this turn, for either player. */
+export function evaluate(prev: Track, next: Track, closed: BlockedLink[], graphs: Graphs): Evaluation {
   const pa = trackArtists(prev);
   const na = trackArtists(next);
   const pw = titleWords(prev.title);
   const blocked = new Set<string>();
   const open = (kind: Link['kind'], value: string) => {
-    const gone = burned.some((l) => l.kind === kind && l.value === value);
-    if (gone) blocked.add(`${LINK_NAME[kind]} "${value}"`);
-    return !gone;
+    const hit = closed.find((l) => l.kind === kind && l.value === value);
+    if (hit) {
+      const wait = hit.turnsLeft === null ? '' : ` for ${hit.turnsLeft} more turn${hit.turnsLeft === 1 ? '' : 's'}`;
+      blocked.add(`${LINK_NAME[kind]} "${value}"${wait}`);
+    }
+    return !hit;
   };
   const pairs = new Set<string>();
   for (const a of pa) {

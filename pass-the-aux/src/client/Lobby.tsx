@@ -106,7 +106,8 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             <li>{RULES.turnSeconds} seconds a turn, {RULES.turnsPerPlayer} turns each.</li>
             <li>No connection or no answer is a strike. {RULES.maxStrikes} strikes and you lose.</li>
             <li>Search by artist. A title alone won't pull anything up.</li>
-            <li>Links burn. Once an artist, word, or sample scores, it's dead for the match, for both of you.</li>
+            <li>An artist or word can score {RULES.maxInARow === 2 ? 'twice' : `${RULES.maxInARow} times`} in a row. Then it's off limits for {RULES.restTurns} turns, for both of you.</li>
+            <li>Samples and group links work once a match.</li>
             <li>Samples pay only when they're documented in MusicBrainz. No votes, no arguments.</li>
           </ul>
         </div>

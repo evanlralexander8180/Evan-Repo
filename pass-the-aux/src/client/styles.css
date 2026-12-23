@@ -244,10 +244,11 @@ div.center:not(.panel) { padding: 80px 0; display: grid; gap: 16px; justify-item
   * { animation: none !important; transition: none !important; }
 }
 
-/* burned links */
-.burned { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 0.86rem; }
-.burned b { color: var(--bad); }
-.burned s { margin-right: 8px; text-decoration-color: var(--bad); }
+/* links that are off limits */
+.blocked { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 0.86rem; }
+.blocked b { color: var(--bad); }
+.blocked s { text-decoration-color: var(--bad); }
+.blocked .link-off { margin-right: 10px; }
 
 /* solo */
 .solo { max-width: 760px; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RULES } from '../shared/rules';
-import type { FeedEntry, Link, Track } from '../shared/types';
+import type { BlockedLink, FeedEntry, Link, Track } from '../shared/types';
 import { search } from './music';
 import { socket } from './net';
 
@@ -24,23 +24,27 @@ export function Strikes({ n }: { n: number }) {
   );
 }
 
-const BURN_GROUPS: { title: string; kinds: Link['kind'][] }[] = [
+const BLOCK_GROUPS: { title: string; kinds: Link['kind'][] }[] = [
   { title: 'Words', kinds: ['title'] },
   { title: 'Artists', kinds: ['artist', 'group'] },
   { title: 'Samples', kinds: ['sample'] },
 ];
 
-/** Links that already scored and can't be used again. */
-export function Burned({ links }: { links: Link[] }) {
+/** Links that can't score right now, with how many turns until they come back. */
+export function Blocked({ links }: { links: BlockedLink[] }) {
   if (!links.length) return null;
   return (
-    <div className="burned" data-testid="burned">
-      <b>Burned</b>
-      {BURN_GROUPS.map(({ title, kinds }) => {
+    <div className="blocked" data-testid="blocked">
+      <b>Off limits</b>
+      {BLOCK_GROUPS.map(({ title, kinds }) => {
         const values = links.filter((l) => kinds.includes(l.kind));
         return values.length ? (
           <span key={title}>
-            {title}: {values.map((l) => <s key={l.kind + l.value}>{l.value}</s>)}
+            {title}: {values.map((l) => (
+              <span className="link-off" key={l.kind + l.value}>
+                <s>{l.value}</s> {l.turnsLeft === null ? '' : `${l.turnsLeft} turn${l.turnsLeft === 1 ? '' : 's'}`}
+              </span>
+            ))}
           </span>
         ) : null;
       })}
