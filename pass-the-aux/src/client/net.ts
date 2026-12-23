@@ -2,6 +2,11 @@ import { io } from 'socket.io-client';
 
 export const socket = io({ transports: ['websocket', 'polling'] });
 
+// A refused handshake (database waking up) is not retried by socket.io on its own.
+socket.on('connect_error', () => {
+  if (!socket.active) setTimeout(() => socket.connect(), 2000);
+});
+
 /** Reconnect so the server re-reads the session cookie after login or logout. */
 export function refreshSocket(): void {
   socket.disconnect().connect();

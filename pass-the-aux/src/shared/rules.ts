@@ -188,62 +188,151 @@ export class SampleGraph {
   }
 }
 
+/* ---------- group membership ---------- */
+
+/** [group, member, member, ...]. Past and present members both count. */
+export type GroupRow = [string, ...string[]];
+
+export class GroupGraph {
+  private members = new Map<string, Set<string>>();
+
+  constructor(rows: GroupRow[]) {
+    for (const [group, ...members] of rows) {
+      const key = normArtist(group);
+      const set = this.members.get(key) ?? new Set<string>();
+      members.forEach((m) => set.add(normArtist(m)));
+      this.members.set(key, set);
+    }
+  }
+
+  /** Is one of these artists a current or former member of the other? */
+  linked(a: string, b: string): boolean {
+    return !!this.members.get(a)?.has(b) || !!this.members.get(b)?.has(a);
+  }
+}
+
 /* ---------- linking and scoring ---------- */
 
-/** The base link the previous turn rode on. You can't ride the same one twice in a row. */
-export type LastLink = { kind: 'artist' | 'title'; value: string } | null;
+/** A link a turn can ride. "beyonce / destinys child" is a group link. */
+export interface Link {
+  kind: 'artist' | 'group' | 'title';
+  value: string;
+}
+
+export interface Graphs {
+  samples: SampleGraph;
+  groups: GroupGraph;
+}
 
 export interface Evaluation {
   artists: string[];
+  /** member and group pairs, in alphabetical order so both directions are the same link */
+  groups: string[];
   words: string[];
   sample: SampleKind | null;
   /** a link existed but was blocked by the no-repeat-link rule */
   blocked: string | null;
 }
 
-export function evaluate(prev: Track, next: Track, last: LastLink, graph: SampleGraph): Evaluation {
+/** `last` holds every base link the previous turn scored with. None of them can be ridden again right away. */
+export function evaluate(prev: Track, next: Track, last: Link[], graphs: Graphs): Evaluation {
   const pa = trackArtists(prev);
+  const na = trackArtists(next);
   const pw = titleWords(prev.title);
-  let artists = trackArtists(next).filter((a) => pa.includes(a));
-  let words = titleWords(next.title).filter((w) => pw.includes(w));
-  let blocked: string | null = null;
-  if (last?.kind === 'artist' && artists.includes(last.value)) {
-    artists = artists.filter((a) => a !== last.value);
-    blocked = `artist "${last.value}"`;
+  const blocked: string[] = [];
+  const open = (kind: Link['kind'], values: string[]) =>
+    values.filter((value) => {
+      const repeat = last.some((l) => l.kind === kind && l.value === value);
+      if (repeat) blocked.push(`${kind === 'title' ? 'word' : kind} "${value}"`);
+      return !repeat;
+    });
+  const pairs = new Set<string>();
+  for (const a of pa) {
+    for (const b of na) {
+      if (graphs.groups.linked(a, b)) pairs.add([a, b].sort().join(' / '));
+    }
   }
-  if (last?.kind === 'title' && words.includes(last.value)) {
-    words = words.filter((w) => w !== last.value);
-    blocked = `word "${last.value}"`;
-  }
-  return { artists, words, sample: graph.link(prev, next), blocked };
+  return {
+    artists: open('artist', na.filter((a) => pa.includes(a))),
+    groups: open('group', [...pairs]),
+    words: open('title', titleWords(next.title).filter((w) => pw.includes(w))),
+    sample: graphs.samples.link(prev, next),
+    blocked: blocked.length ? blocked.join(', ') : null,
+  };
 }
 
 export interface Score {
   points: number;
   breakdown: Breakdown[];
-  lastLink: LastLink;
+  links: Link[];
 }
 
 /** Returns null when there is no valid connection at all. */
 export function score(ev: Evaluation, elapsedSeconds: number, approvedClaim: SampleKind | null = null): Score | null {
   const sample = ev.sample ?? approvedClaim;
-  if (!ev.artists.length && !ev.words.length && !sample) return null;
   const breakdown: Breakdown[] = [];
-  if (ev.words.length) breakdown.push({ label: `Title word "${ev.words[0]}"`, pts: RULES.points.title });
-  if (ev.artists.length) breakdown.push({ label: `Same artist: ${ev.artists[0]}`, pts: RULES.points.artist });
+  const links: Link[] = [];
+  if (ev.words.length) {
+    breakdown.push({ label: `Title word "${ev.words[0]}"`, pts: RULES.points.title });
+    links.push({ kind: 'title', value: ev.words[0] });
+  }
+  // A group link is a kind of artist link, so a pick scores one or the other, never both.
+  if (ev.artists.length) {
+    breakdown.push({ label: `Same artist: ${ev.artists[0]}`, pts: RULES.points.artist });
+    links.push({ kind: 'artist', value: ev.artists[0] });
+  } else if (ev.groups.length) {
+    breakdown.push({ label: `Group member: ${ev.groups[0]}`, pts: RULES.points.artist });
+    links.push({ kind: 'group', value: ev.groups[0] });
+  }
   if (sample) {
     breakdown.push({
       label: SAMPLE_LABEL[sample] + (ev.sample ? '' : ' (voted in)'),
       pts: RULES.sampleBonus[sample],
     });
   }
+  if (!breakdown.length) return null;
   if (elapsedSeconds <= RULES.speedBonusSeconds) breakdown.push({ label: 'Quick draw', pts: RULES.points.speed });
-  const lastLink: LastLink = ev.words.length
-    ? { kind: 'title', value: ev.words[0] }
-    : ev.artists.length
-      ? { kind: 'artist', value: ev.artists[0] }
-      : null;
-  return { points: breakdown.reduce((n, b) => n + b.pts, 0), breakdown, lastLink };
+  return { points: breakdown.reduce((n, b) => n + b.pts, 0), breakdown, links };
+}
+
+/* ---------- search ---------- */
+
+/** What people actually type for artists whose credited name is different. */
+const NICKNAMES: Record<string, string> = {
+  biggie: 'the notorious big',
+  'biggie smalls': 'the notorious big',
+  tupac: '2pac',
+  pac: '2pac',
+  hov: 'jay z',
+  jayz: 'jay z',
+  ye: 'kanye west',
+  yeezy: 'kanye west',
+  weezy: 'lil wayne',
+  bey: 'beyonce',
+  mj: 'michael jackson',
+  'slim shady': 'eminem',
+};
+
+export function expandNicknames(query: string): string {
+  let q = ` ${norm(query)} `;
+  for (const [nick, name] of Object.entries(NICKNAMES)) q = q.replace(` ${nick} `, ` ${name} `);
+  return q.trim();
+}
+
+/**
+ * Does the query name an artist on this track? Words from the title alone don't
+ * count, so nobody can type "love" and shop the results for a link.
+ */
+export function namesArtist(query: string, t: Pick<Track, 'artist' | 'title'>): boolean {
+  const q = norm(query).split(' ').filter(Boolean);
+  const last = q.at(-1) ?? '';
+  const title = new Set(norm(t.title).split(' '));
+  return trackArtists(t).some((name) => {
+    const parts = name.split(' ');
+    const typed = (p: string) => q.includes(p) || (last.length >= 3 && p.startsWith(last));
+    if (parts.every(typed) && (parts.length > 1 || !title.has(parts[0]))) return true;
+    return parts.some((p) => p.length > 1 && !STOPWORDS.has(p) && !title.has(p) && typed(p));
+  });
 }
 
 /** Standard Elo, K=32. result is 1 for a win by A, 0 for a loss, 0.5 for a draw. */

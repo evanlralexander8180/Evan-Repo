@@ -94,7 +94,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           <h2>How it scores</h2>
           <table>
             <tbody>
-              <tr><td>Same artist, features count</td><td>+{RULES.points.artist}</td></tr>
+              <tr><td>Same artist, or a member of the group</td><td>+{RULES.points.artist}</td></tr>
               <tr><td>Shared word in the title</td><td>+{RULES.points.title}</td></tr>
               <tr><td>Answer inside {RULES.speedBonusSeconds} seconds</td><td>+{RULES.points.speed}</td></tr>
               <tr className="bonus"><td>Bonus: by an artist the last song sampled</td><td>+{RULES.sampleBonus.artist}</td></tr>
@@ -105,6 +105,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           <ul>
             <li>{RULES.turnSeconds} seconds a turn, {RULES.turnsPerPlayer} turns each.</li>
             <li>No connection or no answer is a strike. {RULES.maxStrikes} strikes and you lose.</li>
+            <li>Search by artist. A title alone won't pull anything up.</li>
             <li>No repeating songs, and no riding the same artist or word twice in a row.</li>
             <li>Call a sample we can't verify and the crowd votes on it. No crowd, your opponent rules.</li>
           </ul>

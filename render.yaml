@@ -7,11 +7,11 @@ services:
     rootDir: pass-the-aux
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
-    healthCheckPath: /api/leaderboard
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"
-    # The free plan has no saved disk, so accounts and ratings reset whenever the
-    # service restarts or sleeps. To keep them, switch to plan: starter and add:
-    #   disk: { name: data, mountPath: /var/data, sizeGB: 1 }
-    #   and an env var DB_PATH=/var/data/pass-the-aux.db
+      # Postgres connection string (Neon's free plan works). Without it, accounts
+      # are wiped every time the free service sleeps. Set it in the Render dashboard.
+      - key: DATABASE_URL
+        sync: false

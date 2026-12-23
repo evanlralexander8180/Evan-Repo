@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RULES, SAMPLE_LABEL } from '../shared/rules';
 import type { ChatMessage, FeedEntry, RoomView, SampleKind, Track, User } from '../shared/types';
-import { api, socket } from './net';
+import { search } from './music';
+import { socket } from './net';
 
 const REACTIONS = ['🔥', '😂', '💀', '👏', '🗑️'];
 
@@ -264,23 +265,32 @@ function Picker({ room }: { room: RoomView }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [source, setSource] = useState<'itunes' | 'demo'>('itunes');
+  const [needArtist, setNeedArtist] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<Track | null>(null);
   const [claim, setClaim] = useState<SampleKind | ''>('');
   const [sent, setSent] = useState(false);
   const canClaim = !room.freePlay && !!room.current;
 
   useEffect(() => {
-    if (q.trim().length < 2) return setResults([]);
+    if (q.trim().length < 2) {
+      setNeedArtist(false);
+      setSearching(false);
+      return setResults([]);
+    }
     let stale = false;
+    setSearching(true);
     const id = setTimeout(() => {
-      api<{ tracks: Track[]; source: 'itunes' | 'demo' }>(`/api/search?q=${encodeURIComponent(q)}`)
+      search(q)
         .then((d) => {
           if (stale) return;
           setResults(d.tracks);
           setSource(d.source);
+          setNeedArtist(d.needArtist);
         })
-        .catch(() => {});
-    }, 250);
+        .catch(() => {})
+        .finally(() => !stale && setSearching(false));
+    }, 400);
     return () => {
       stale = true;
       clearTimeout(id);
@@ -306,7 +316,7 @@ function Picker({ room }: { room: RoomView }) {
       <input
         autoFocus
         data-testid="search"
-        placeholder="Search a song or artist"
+        placeholder="Artist and song, like: outkast hey ya"
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -317,7 +327,10 @@ function Picker({ room }: { room: RoomView }) {
       <ul className="results">
         {results.map((t) => (
           <li key={t.id}>
-            <button className={pick?.id === t.id ? 'on' : ''} onClick={() => setPick(t)} data-testid="result">
+            <button className={pick?.id === t.id ? 'on' : ''} onClick={() => {
+                setPick(t);
+                socket.emit('game:pick', t.id);
+              }} data-testid="result">
               <Art track={t} size={40} />
               <span>
                 <b>{t.title}</b>
@@ -327,7 +340,17 @@ function Picker({ room }: { room: RoomView }) {
           </li>
         ))}
       </ul>
-      {q.trim().length >= 2 && results.length === 0 && <p className="hint">No songs found.</p>}
+      {q.trim().length >= 2 && results.length === 0 && (
+        <p className="hint">
+          {searching
+            ? 'Searching…'
+            : needArtist
+            ? 'Whose song is it? Add the artist to see it.'
+            : source === 'demo'
+              ? 'Song search is busy. Give it a second, then type again.'
+              : 'No songs found.'}
+        </p>
+      )}
       <div className="send">
         {canClaim && (
           <label>

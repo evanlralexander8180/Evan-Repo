@@ -3,12 +3,14 @@ import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
+import { GROUPS } from '../../data/groups';
 import { SAMPLES } from '../../data/samples';
-import { SampleGraph } from '../shared/rules';
+import { GroupGraph, SampleGraph } from '../shared/rules';
 import type { ChatMessage, SampleKind, User } from '../shared/types';
-import * as db from './db';
+import { Accounts } from './db';
 import { Room, ratingChange } from './game';
-import { getTrack, searchTracks } from './music';
+import { getTrack, provider, searchTracks } from './music';
+import { openStore } from './store';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const PROD = process.env.NODE_ENV === 'production';
@@ -19,7 +21,21 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '10kb' }));
 const http = createServer(app);
 const io = new Server(http, { destroyUpgrade: false }); // leave Vite's HMR socket alone in dev
-const graph = new SampleGraph(SAMPLES);
+const graphs = { samples: new SampleGraph(SAMPLES), groups: new GroupGraph(GROUPS) };
+const store = await openStore();
+const db = new Accounts(store);
+if (PROD && store.kind === 'sqlite') {
+  console.warn('[db] DATABASE_URL is not set. Accounts are in a local file and may be lost when this host restarts.');
+}
+
+type Handler = (req: express.Request, res: express.Response) => Promise<unknown>;
+/** Express 4 does not catch async errors on its own. */
+const wrap = (fn: Handler): express.RequestHandler => (req, res) => {
+  fn(req, res).catch((err) => {
+    console.error(`[api] ${req.path}`, err);
+    if (!res.headersSent) res.status(503).json({ error: "Can't reach the database. Try again in a moment." });
+  });
+};
 
 /* ---------- auth ---------- */
 
@@ -31,8 +47,8 @@ function readCookie(header: string | undefined, name: string): string | undefine
   return undefined;
 }
 
-function setSession(req: express.Request, res: express.Response, userId: number): void {
-  const token = db.createSession(userId);
+async function setSession(req: express.Request, res: express.Response, userId: number): Promise<void> {
+  const token = await db.createSession(userId);
   const secure = req.secure ? '; Secure' : '';
   res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 24 * 3600}${secure}`);
 }
@@ -57,37 +73,40 @@ function credentials(req: express.Request): { username: string; password: string
   return { username, password };
 }
 
-app.post('/api/register', (req, res) => {
+app.post('/api/register', wrap(async (req, res) => {
   if (tooMany(req.ip ?? '')) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
   const c = credentials(req);
   if (typeof c === 'string') return res.status(400).json({ error: c });
-  const user = db.createUser(c.username, c.password);
+  const user = await db.createUser(c.username, c.password);
   if (!user) return res.status(409).json({ error: 'That username is taken.' });
-  setSession(req, res, user.id);
+  await setSession(req, res, user.id);
   res.json({ user });
-});
+}));
 
-app.post('/api/login', (req, res) => {
+app.post('/api/login', wrap(async (req, res) => {
   if (tooMany(req.ip ?? '')) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
-  const user = db.checkLogin(String(req.body?.username ?? '').trim(), String(req.body?.password ?? ''));
+  const user = await db.checkLogin(String(req.body?.username ?? '').trim(), String(req.body?.password ?? ''));
   if (!user) return res.status(401).json({ error: 'Wrong username or password.' });
-  setSession(req, res, user.id);
+  await setSession(req, res, user.id);
   res.json({ user });
-});
+}));
 
-app.post('/api/logout', (req, res) => {
+app.post('/api/logout', wrap(async (req, res) => {
   const token = readCookie(req.headers.cookie, COOKIE);
-  if (token) db.deleteSession(token);
+  if (token) await db.deleteSession(token);
   res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
   res.json({ ok: true });
-});
+}));
 
-app.get('/api/me', (req, res) => {
-  const user = db.userForSession(readCookie(req.headers.cookie, COOKIE));
-  res.json({ user, matches: user ? db.recentMatches(user.id) : [] });
-});
+app.get('/api/me', wrap(async (req, res) => {
+  const user = await db.userForSession(readCookie(req.headers.cookie, COOKIE));
+  res.json({ user, matches: user ? await db.recentMatches(user.id) : [] });
+}));
 
-app.get('/api/leaderboard', (_req, res) => res.json({ players: db.leaderboard() }));
+app.get('/api/leaderboard', wrap(async (_req, res) => res.json({ players: await db.leaderboard() })));
+
+// Host health check. Stays off the database so checks don't keep a sleeping one awake.
+app.get('/api/health', (_req, res) => res.json({ ok: true, accounts: store.kind, music: provider }));
 
 app.get('/api/search', async (req, res) => {
   res.json(await searchTracks(String(req.query.q ?? '')));
@@ -108,24 +127,25 @@ const hooks = {
     io.to(`room:${room.code}`).emit('room', room.view());
     sendLobby();
   },
-  onFinish(room: Room): [number, number] | null {
+  onFinish(room: Room): [number, number] {
     const [a, b] = room.players;
     const deltas = ratingChange(room);
-    try {
-      db.recordMatch({
-        p1: a.id,
-        p2: b.id,
-        s1: a.score,
-        s2: b.score,
-        winner: room.winner === -1 ? null : room.players[room.winner!].id,
-        deltas,
-        feed: room.feed,
-      });
-      return deltas;
-    } catch (err) {
-      console.error('[match] could not save result', err);
-      return null;
+    db.recordMatch({
+      p1: a.id,
+      p2: b.id,
+      s1: a.score,
+      s2: b.score,
+      winner: room.winner === -1 ? null : room.players[room.winner!].id,
+      deltas,
+      feed: room.feed,
+    });
+    // Keep connected players' ratings current for the next room they open.
+    for (const sock of io.sockets.sockets.values()) {
+      const user = (sock.data as Session).user;
+      const i = user ? room.indexOf(user.id) : -1;
+      if (user && i >= 0) user.rating = room.players[i].rating + deltas[i];
     }
+    return deltas;
   },
 };
 
@@ -135,7 +155,7 @@ function newRoom(): Room {
   do {
     code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
   } while (rooms.has(code));
-  const room = new Room(code, graph, hooks);
+  const room = new Room(code, graphs, hooks);
   rooms.set(code, room);
   return room;
 }
@@ -185,10 +205,22 @@ function lastSeat(socket: Socket, room: Room, userId: number): boolean {
   return true;
 }
 
+// Read the user fresh from the session cookie on every connect, before any event is handled.
+io.use((socket, next) => {
+  db.userForSession(readCookie(socket.handshake.headers.cookie, COOKIE)).then(
+    (user) => {
+      (socket.data as Session).user = user;
+      next();
+    },
+    (err) => {
+      console.error('[socket] session lookup failed', err);
+      next(new Error('database unavailable'));
+    },
+  );
+});
+
 io.on('connection', (socket) => {
   const s = socket.data as Session;
-  // Read the user fresh from the session cookie on every connect.
-  s.user = db.userForSession(readCookie(socket.handshake.headers.cookie, COOKIE));
   s.code = null;
   s.role = null;
   s.lastChat = 0;
@@ -233,9 +265,8 @@ io.on('connection', (socket) => {
 
   socket.on('room:create', () => {
     if (!s.user) return fail('Log in to start a battle.');
-    const fresh = db.getUser(s.user.id)!;
     const r = newRoom();
-    r.join(fresh);
+    r.join(s.user);
     enter(r, 'player');
   });
 
@@ -244,8 +275,7 @@ io.on('connection', (socket) => {
     if (!r) return fail('No room with that code.');
     if (s.code === r.code) return void socket.emit('room', r.view());
     if (s.user) {
-      const fresh = db.getUser(s.user.id)!;
-      const err = r.join(fresh);
+      const err = r.join(s.user);
       if (!err) return enter(r, 'player');
       if (r.status === 'waiting' && r.players.length < 2) return fail(err);
     }
@@ -263,6 +293,11 @@ io.on('connection', (socket) => {
     if (!r || !s.user) return;
     const err = r.start(s.user.id);
     if (err) fail(err);
+  });
+
+  // The client sends this as soon as a song is selected, so the lookup is done before Play is pressed.
+  socket.on('game:pick', (trackId: unknown) => {
+    if (s.role === 'player') void getTrack(String(trackId ?? ''));
   });
 
   socket.on('game:play', async (msg: { trackId?: unknown; claim?: unknown }) => {

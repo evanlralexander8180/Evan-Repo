@@ -1,5 +1,5 @@
 import { RULES, evaluate, score, songKey, elo } from '../shared/rules';
-import type { Evaluation, LastLink, SampleGraph } from '../shared/rules';
+import type { Evaluation, Graphs, Link } from '../shared/rules';
 import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, SampleKind, Track } from '../shared/types';
 
 interface Player {
@@ -44,7 +44,7 @@ export class Room {
   lastActive = Date.now();
 
   private used = new Set<string>();
-  private lastLink: LastLink = null;
+  private lastLinks: Link[] = [];
   private vote: PendingVote | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private turnStart = 0;
@@ -52,7 +52,7 @@ export class Room {
 
   constructor(
     readonly code: string,
-    private graph: SampleGraph,
+    private graphs: Graphs,
     private hooks: RoomHooks,
   ) {}
 
@@ -126,7 +126,7 @@ export class Room {
     this.feed = [];
     this.used.clear();
     this.current = null;
-    this.lastLink = null;
+    this.lastLinks = [];
     this.vote = null;
     this.winner = null;
     this.ratingDelta = null;
@@ -145,10 +145,10 @@ export class Room {
     const elapsed = (Date.now() - this.turnStart) / 1000;
 
     if (this.freePlay || !this.current) {
-      this.accept(pi, track, 0, [{ label: 'Free aux', pts: 0 }], null, true);
+      this.accept(pi, track, 0, [{ label: 'Free aux', pts: 0 }], [], true);
       return null;
     }
-    const ev = evaluate(this.current, track, this.lastLink, this.graph);
+    const ev = evaluate(this.current, track, this.lastLinks, this.graphs);
     if (!ev.sample && claim) {
       this.openVote(pi, track, claim, ev, elapsed);
       return null;
@@ -224,7 +224,7 @@ export class Room {
       this.miss(pi, why, track);
       return;
     }
-    this.accept(pi, track, s.points, s.breakdown, s.lastLink, false);
+    this.accept(pi, track, s.points, s.breakdown, s.links, false);
   }
 
   private accept(
@@ -232,12 +232,12 @@ export class Room {
     track: Track,
     points: number,
     breakdown: FeedEntry['breakdown'],
-    lastLink: LastLink,
+    links: Link[],
     free: boolean,
   ): void {
     this.used.add(songKey(track));
     this.current = track;
-    this.lastLink = lastLink;
+    this.lastLinks = links;
     this.freePlay = false;
     this.players[pi].score += points;
     this.feed.push({ n: this.feed.length + 1, kind: 'play', by: pi, track, points, breakdown, free });
@@ -255,7 +255,7 @@ export class Room {
     }
     // A miss hands the opponent the aux with a free pick.
     this.freePlay = true;
-    this.lastLink = null;
+    this.lastLinks = [];
     this.endTurn(pi);
   }
 
