@@ -45,6 +45,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             }}>
             Start a battle
           </button>
+          <a className="ghost bigghost" href="#/solo" data-testid="solo-link">Play solo</a>
           <form
             className="join"
             onSubmit={(e) => {
