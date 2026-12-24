@@ -125,7 +125,7 @@ app.get('/api/search', async (req, res) => {
 const rooms = new Map<string, Room>();
 
 function sendLobby(only?: Socket): void {
-  const list = [...rooms.values()].filter((r) => r.players.length > 0).map((r) => r.lobbyView());
+  const list = [...rooms.values()].filter((r) => r.players.some((p) => p.connected)).map((r) => r.lobbyView());
   if (only) only.emit('lobby', list);
   else io.to('lobby').emit('lobby', list);
 }
@@ -135,35 +135,36 @@ const hooks = {
     io.to(`room:${room.code}`).emit('room', room.view());
     sendLobby();
   },
-  onFinish(room: Room): [number, number] {
-    const [a, b] = room.players;
+  onFinish(room: Room): [number, number] | null {
+    if (room.teams) return null; // ranks are a one-on-one record
+    const [a, b] = [room.on(0)[0], room.on(1)[0]];
     const deltas = ratingChange(room);
     db.recordMatch({
       p1: a.id,
       p2: b.id,
-      s1: a.score,
-      s2: b.score,
-      winner: room.winner === -1 ? null : room.players[room.winner!].id,
+      s1: room.sides[0].score,
+      s2: room.sides[1].score,
+      winner: room.winner === -1 ? null : [a, b][room.winner!].id,
       deltas,
       feed: room.feed,
     });
     // Keep connected players' ratings current for the next room they open.
     for (const sock of io.sockets.sockets.values()) {
       const user = (sock.data as Session).user;
-      const i = user ? room.indexOf(user.id) : -1;
-      if (user && i >= 0) user.rating = room.players[i].rating + deltas[i];
+      const p = user && room.player(user.id);
+      if (user && p) user.rating = p.rating + deltas[p.side];
     }
     return deltas;
   },
 };
 
-function newRoom(): Room {
+function newRoom(teams: boolean): Room {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code = '';
   do {
     code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
   } while (rooms.has(code));
-  const room = new Room(code, graphs, hooks);
+  const room = new Room(code, graphs, hooks, teams);
   rooms.set(code, room);
   return room;
 }
@@ -175,11 +176,12 @@ function dropRoom(room: Room): void {
   sendLobby();
 }
 
-// Sweep rooms nobody is in anymore.
+// Sweep rooms nobody is in anymore. A waiting room is kept a while, since its host may be off texting the code.
 setInterval(() => {
   for (const room of rooms.values()) {
     const empty = (io.sockets.adapter.rooms.get(`room:${room.code}`)?.size ?? 0) === 0;
-    if (empty && room.status !== 'playing' && Date.now() - room.lastActive > 60_000) dropRoom(room);
+    const keep = room.status === 'waiting' ? 10 * 60_000 : 60_000;
+    if (empty && room.status !== 'playing' && Date.now() - room.lastActive > keep) dropRoom(room);
   }
   for (const [id, run] of solos) {
     if (run.finishedAt && Date.now() - run.finishedAt > 10 * 60_000) solos.delete(id);
@@ -281,12 +283,8 @@ io.on('connection', (socket) => {
     s.role = null;
     if (!r) return;
     if (role === 'player' && s.user && lastSeat(socket, r, s.user.id)) {
-      if (explicit) {
-        if (r.leave(s.user.id)) return dropRoom(r);
-      } else {
-        const waitingAlone = r.status === 'waiting';
-        if (waitingAlone ? r.leave(s.user.id) : (r.setConnected(s.user.id, false), false)) return dropRoom(r);
-      }
+      if (!explicit) r.setConnected(s.user.id, false);
+      else if (r.leave(s.user.id)) return dropRoom(r);
     }
     countSpectators(r);
     r.changed();
@@ -308,9 +306,9 @@ io.on('connection', (socket) => {
     sendLobby(socket);
   });
 
-  socket.on('room:create', () => {
+  socket.on('room:create', (mode: unknown) => {
     if (!s.user) return fail('Log in to start a battle.');
-    const r = newRoom();
+    const r = newRoom(mode === 'teams');
     r.join(s.user);
     enter(r, 'player');
   });
@@ -319,12 +317,27 @@ io.on('connection', (socket) => {
     const r = rooms.get(String(code).toUpperCase());
     if (!r) return fail('No room with that code.');
     if (s.code === r.code) return void socket.emit('room', r.view());
-    if (s.user) {
-      const err = r.join(s.user);
-      if (!err) return enter(r, 'player');
-      if (r.status === 'waiting' && r.players.length < 2) return fail(err);
-    }
+    if (s.user && !r.join(s.user)) return enter(r, 'player');
     enter(r, 'spectator'); // full room, live battle, or a guest: watch it
+  });
+
+  /** Before a team battle: pick a side, switch sides, or step in from the crowd. */
+  socket.on('room:side', (side: unknown) => {
+    const r = room();
+    if (!r?.teams || (side !== 0 && side !== 1)) return;
+    if (!s.user) return fail('Log in to join a team.');
+    const err = r.join(s.user, side);
+    if (err) return fail(err);
+    s.role = 'player';
+    countSpectators(r);
+    r.changed();
+  });
+
+  socket.on('room:regroup', () => {
+    const r = room();
+    if (!r || !s.user) return;
+    const err = r.regroup(s.user.id);
+    if (err) fail(err);
   });
 
   socket.on('room:leave', () => {
@@ -380,7 +393,7 @@ io.on('connection', (socket) => {
     if (err) fail(err);
   });
 
-  socket.on('chat', (text: unknown) => {
+  socket.on('chat', (text: unknown, teamOnly: unknown) => {
     const r = room();
     if (!r) return;
     if (!s.user) return fail('Log in to chat.');
@@ -388,7 +401,13 @@ io.on('connection', (socket) => {
     if (!clean || Date.now() - s.lastChat < 700) return;
     s.lastChat = Date.now();
     const msg: ChatMessage = { name: s.user.username, text: clean, role: s.role ?? 'spectator', at: Date.now() };
-    io.to(`room:${r.code}`).emit('chat', msg);
+    const side = r.teams && teamOnly === true ? r.player(s.user.id)?.side : undefined;
+    if (side === undefined) return void io.to(`room:${r.code}`).emit('chat', msg);
+    for (const id of io.sockets.adapter.rooms.get(`room:${r.code}`) ?? []) {
+      const sock = io.sockets.sockets.get(id);
+      const reader = (sock?.data as Session | undefined)?.user;
+      if (reader && r.player(reader.id)?.side === side) sock!.emit('chat', { ...msg, team: true });
+    }
   });
 
   socket.on('react', (emoji: unknown) => {

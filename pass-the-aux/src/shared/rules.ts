@@ -1,8 +1,11 @@
 import type { BlockedLink, Breakdown, FeedEntry, Link, SampleKind, Track } from './types';
 
 export const RULES = {
-  turnSeconds: 40,
-  turnsPerPlayer: 10,
+  turnSeconds: 60,
+  /** turns each side gets in a battle. A team shares them. */
+  turnsPerSide: 10,
+  /** most players on one team */
+  teamMax: 4,
   maxStrikes: 5,
   /** times one artist or title word can score back to back before it has to rest */
   maxInARow: 2,

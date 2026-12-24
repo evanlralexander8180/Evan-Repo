@@ -1,30 +1,47 @@
 import { RULES, elo, withSamples } from '../shared/rules';
 import type { Graphs } from '../shared/rules';
-import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, Track } from '../shared/types';
+import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, SideView, Track } from '../shared/types';
 import { Chain } from './chain';
 
 interface Player {
   id: number;
   name: string;
   rating: number;
+  side: number;
+  connected: boolean;
+  /** walked out, rather than lost their connection */
+  left: boolean;
+}
+
+interface Side {
   score: number;
   strikes: number;
   turnsLeft: number;
-  connected: boolean;
+  /** id of the teammate who went last, so the next one goes next */
+  last: number | null;
 }
 
 export interface RoomHooks {
   onChange(room: Room): void;
-  /** Called once when a match ends. Returns the rating change for each player. */
+  /** Called once when a match ends. Returns the rating change for each side, or null when it doesn't count. */
   onFinish(room: Room): [number, number] | null;
 }
 
-/** One live battle. All game rules run here on the server; clients only render snapshots. */
+const TEAM_NAMES = ['Team Orange', 'Team Teal'];
+const newSide = (): Side => ({ score: 0, strikes: 0, turnsLeft: RULES.turnsPerSide, last: null });
+
+/**
+ * One live battle between two sides: one player each, or teams that take turns answering.
+ * All game rules run here on the server; clients only render snapshots.
+ */
 export class Room {
   status: RoomStatus = 'waiting';
   players: Player[] = [];
+  sides: [Side, Side] = [newSide(), newSide()];
   spectators = 0;
   turn = 0;
+  /** the player whose move it is */
+  up: number | null = null;
   freePlay = true;
   deadline: number | null = null;
   feed: FeedEntry[] = [];
@@ -41,91 +58,134 @@ export class Room {
     readonly code: string,
     private graphs: Graphs,
     private hooks: RoomHooks,
+    readonly teams = false,
   ) {
     this.chain = new Chain(graphs);
   }
 
   /* ---------- seats ---------- */
 
-  indexOf(userId: number): number {
-    return this.players.findIndex((p) => p.id === userId);
+  player(userId: number): Player | undefined {
+    return this.players.find((p) => p.id === userId);
   }
 
-  join(user: { id: number; username: string; rating: number }): string | null {
-    const i = this.indexOf(user.id);
-    if (i >= 0) {
-      this.players[i].connected = true;
+  on(side: number): Player[] {
+    return this.players.filter((p) => p.side === side);
+  }
+
+  /** The longest-seated player still here. In a team battle they decide when to start. */
+  get host(): number | null {
+    return this.players.find((p) => p.connected)?.id ?? null;
+  }
+
+  /** Take a seat, come back to one, or (before a team battle starts) switch to the side given. */
+  join(user: { id: number; username: string; rating: number }, side?: number): string | null {
+    const seated = this.player(user.id);
+    const moving = this.teams && this.status === 'waiting' && side !== undefined && side !== seated?.side;
+    if (seated && !moving) {
+      seated.connected = true;
+      seated.left = false;
+      this.cover();
       this.changed();
       return null;
     }
     if (this.status !== 'waiting') return 'That battle already started. You can watch it.';
-    if (this.players.length >= 2) return 'That room is full. You can watch it.';
-    this.players.push({
-      id: user.id,
-      name: user.username,
-      rating: user.rating,
-      score: 0,
-      strikes: 0,
-      turnsLeft: RULES.turnsPerPlayer,
-      connected: true,
-    });
+    const smaller = this.on(1).length < this.on(0).length ? 1 : 0;
+    const spot = [side ?? smaller, ...(side === undefined ? [1 - smaller] : [])].find((s) => this.makeRoom(s));
+    if (spot === undefined) return side === undefined ? 'That room is full. You can watch it.' : 'That team is full.';
+    if (seated) seated.side = spot;
+    else {
+      this.players.push({ id: user.id, name: user.username, rating: user.rating, side: spot, connected: true, left: false });
+    }
     this.changed();
     return null;
   }
 
+  /** Is there a seat on this side? Someone who lost their connection gives theirs up if it's needed. */
+  private makeRoom(side: number): boolean {
+    const seats = this.teams ? RULES.teamMax : 1;
+    if (this.on(side).length < seats) return true;
+    const away = this.on(side).find((p) => !p.connected);
+    if (away) this.players.splice(this.players.indexOf(away), 1);
+    return !!away;
+  }
+
   setConnected(userId: number, connected: boolean): void {
-    const i = this.indexOf(userId);
-    if (i < 0) return;
-    this.players[i].connected = connected;
+    const p = this.player(userId);
+    if (!p) return;
+    p.connected = connected;
+    this.cover();
     this.changed();
   }
 
-  /** A player walks out. Mid-match that is a forfeit. Returns true when the room is now empty. */
+  /** A player walks out. Mid-match, a side with nobody left forfeits. Returns true when the room is now empty. */
   leave(userId: number): boolean {
-    const i = this.indexOf(userId);
-    if (i < 0) return false;
+    const p = this.player(userId);
+    if (!p) return false;
+    if (this.status === 'waiting') {
+      this.players.splice(this.players.indexOf(p), 1);
+      this.changed();
+      return this.players.length === 0;
+    }
+    p.connected = false;
+    p.left = true;
     if (this.status === 'playing') {
-      this.players[i].connected = false;
-      this.finish(1 - i);
+      if (this.on(p.side).every((q) => q.left)) this.finish(1 - p.side);
+      else {
+        this.cover();
+        this.changed();
+      }
       return false;
     }
-    if (this.status === 'finished') {
-      this.players[i].connected = false;
-      this.changed();
-      return this.players.every((p) => !p.connected);
-    }
-    this.players.splice(i, 1);
     this.changed();
-    return this.players.length === 0;
+    return this.players.every((q) => !q.connected);
   }
 
   /* ---------- match flow ---------- */
 
   start(userId: number): string | null {
-    if (this.indexOf(userId) < 0) return 'Only players can start the battle.';
-    if (this.status !== 'waiting' && this.status !== 'finished') return 'The battle is already on.';
-    if (this.players.length < 2) return 'You need an opponent first.';
-    if (this.players.some((p) => !p.connected)) return 'Your opponent left the room.';
-    if (this.status === 'finished') this.starter = 1 - this.starter; // rematch: other player opens
-    for (const p of this.players) {
-      p.score = 0;
-      p.strikes = 0;
-      p.turnsLeft = RULES.turnsPerPlayer;
+    if (!this.player(userId)) return 'Only players can start the battle.';
+    if (this.status === 'playing') return 'The battle is already on.';
+    if (this.teams) {
+      if (userId !== this.host) return 'The host starts the battle.';
+      if ([0, 1].some((s) => !this.on(s).some((p) => p.connected))) return 'Each team needs at least one player.';
+      this.players = this.players.filter((p) => p.connected);
+    } else {
+      if (this.players.length < 2) return 'You need an opponent first.';
+      if (this.players.some((p) => !p.connected)) return 'Your opponent stepped away.';
     }
-    this.feed = [];
-    this.chain = new Chain(this.graphs);
-    this.winner = null;
-    this.ratingDelta = null;
-    this.freePlay = true;
+    if (this.status === 'finished') this.starter = 1 - this.starter; // rematch: other side opens
+    this.reset();
     this.status = 'playing';
     this.beginTurn(this.starter);
     return null;
   }
 
+  /** After a team battle, go back to picking teams. Anyone watching can take a seat. */
+  regroup(userId: number): string | null {
+    if (!this.teams || this.status !== 'finished') return 'There is nothing to reset.';
+    if (userId !== this.host) return 'The host picks new teams.';
+    this.reset();
+    this.players = this.players.filter((p) => p.connected);
+    this.status = 'waiting';
+    this.changed();
+    return null;
+  }
+
+  private reset(): void {
+    this.sides = [newSide(), newSide()];
+    this.feed = [];
+    this.chain = new Chain(this.graphs);
+    this.winner = null;
+    this.ratingDelta = null;
+    this.freePlay = true;
+    this.up = null;
+  }
+
   play(userId: number, track: Track): string | null {
     if (this.status !== 'playing') return 'No turn is open right now.';
-    const pi = this.indexOf(userId);
-    if (pi !== this.turn) return "It's not your turn.";
+    if (userId !== this.up) return "It's not your turn.";
+    const pi = this.turn;
     if (this.chain.played(track)) return 'That song was already played this match. Pick another.';
 
     if (this.freePlay || !this.chain.current) {
@@ -141,10 +201,24 @@ export class Room {
 
   private beginTurn(pi: number): void {
     this.turn = pi;
+    this.up = this.nextUp(pi);
     this.turnStart = Date.now();
     this.deadline = this.turnStart + RULES.turnSeconds * 1000;
     this.setTimer(RULES.turnSeconds * 1000, () => this.miss(pi, 'Ran out of time'));
     this.changed();
+  }
+
+  /** Teammates take turns, skipping anyone who isn't here. */
+  private nextUp(side: number): number {
+    const team = this.on(side);
+    const from = team.findIndex((p) => p.id === this.sides[side].last) + 1;
+    const order = [...team.slice(from), ...team.slice(0, from)];
+    return (order.find((p) => p.connected) ?? order[0]).id;
+  }
+
+  /** If the player who is up drops out, a teammate takes over on the same clock. */
+  private cover(): void {
+    if (this.status === 'playing' && !this.player(this.up!)?.connected) this.up = this.nextUp(this.turn);
   }
 
   private accept(
@@ -155,18 +229,18 @@ export class Room {
     free: boolean,
   ): void {
     this.freePlay = false;
-    this.players[pi].score += points;
-    this.feed.push({ n: this.feed.length + 1, kind: 'play', by: pi, track, points, breakdown, free });
+    this.sides[pi].score += points;
+    this.feed.push({ n: this.feed.length + 1, kind: 'play', by: pi, ...this.credit(), track, points, breakdown, free });
     this.endTurn(pi);
   }
 
   private miss(pi: number, reason: string, track?: Track): void {
     if (this.status !== 'playing') return;
     this.chain.pass();
-    const p = this.players[pi];
-    p.strikes += 1;
-    this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: pi, track, points: 0, breakdown: [], reason });
-    if (p.strikes >= RULES.maxStrikes) {
+    const side = this.sides[pi];
+    side.strikes += 1;
+    this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: pi, ...this.credit(), track, points: 0, breakdown: [], reason });
+    if (side.strikes >= RULES.maxStrikes) {
       this.finish(1 - pi);
       return;
     }
@@ -175,10 +249,15 @@ export class Room {
     this.endTurn(pi);
   }
 
+  private credit(): { who?: string } {
+    return this.teams ? { who: this.player(this.up!)?.name } : {};
+  }
+
   private endTurn(pi: number): void {
-    this.players[pi].turnsLeft -= 1;
-    if (this.players.every((p) => p.turnsLeft <= 0)) {
-      const [a, b] = this.players;
+    this.sides[pi].turnsLeft -= 1;
+    this.sides[pi].last = this.up;
+    if (this.sides.every((s) => s.turnsLeft <= 0)) {
+      const [a, b] = this.sides;
       this.finish(a.score === b.score ? -1 : a.score > b.score ? 0 : 1);
       return;
     }
@@ -190,8 +269,9 @@ export class Room {
     this.status = 'finished';
     this.winner = winner;
     this.deadline = null;
+    this.up = null;
     this.ratingDelta = this.hooks.onFinish(this);
-    if (this.ratingDelta) this.players.forEach((p, i) => (p.rating += this.ratingDelta![i]));
+    if (this.ratingDelta) this.players.forEach((p) => (p.rating += this.ratingDelta![p.side]));
     this.changed();
   }
 
@@ -216,12 +296,25 @@ export class Room {
     this.hooks.onChange(this);
   }
 
+  private sideName(side: number): string {
+    return this.teams ? TEAM_NAMES[side] : (this.on(side)[0]?.name ?? '');
+  }
+
+  private sideView(side: number): SideView {
+    const { score, strikes, turnsLeft } = this.sides[side];
+    const players = this.on(side).map(({ id, name, rating, connected }) => ({ id, name, rating, connected }));
+    return { name: this.sideName(side), score, strikes, turnsLeft, players };
+  }
+
   view(): RoomView {
     return {
       code: this.code,
       status: this.status,
-      players: this.players.map((p) => ({ ...p })),
+      teams: this.teams,
+      sides: [this.sideView(0), this.sideView(1)],
       turn: this.turn,
+      up: this.up,
+      host: this.host,
       freePlay: this.freePlay,
       deadline: this.deadline,
       current: this.chain.current,
@@ -238,15 +331,20 @@ export class Room {
     return {
       code: this.code,
       status: this.status,
-      players: this.players.map((p) => ({ name: p.name, rating: p.rating, score: p.score })),
+      teams: this.teams,
+      sides: [0, 1].map((s) => ({
+        name: this.sideName(s),
+        score: this.sides[s].score,
+        players: this.on(s).map((p) => ({ name: p.name, rating: p.rating })),
+      })),
       spectators: this.spectators,
     };
   }
 }
 
-/** Rating change for a finished room, from each player's rating going in. */
+/** Rating change for a finished one-on-one, from each player's rating going in. */
 export function ratingChange(room: Room): [number, number] {
-  const [a, b] = room.players;
+  const [a, b] = [room.on(0)[0], room.on(1)[0]];
   const result = room.winner === -1 ? 0.5 : room.winner === 0 ? 1 : 0;
   return elo(a.rating, b.rating, result);
 }

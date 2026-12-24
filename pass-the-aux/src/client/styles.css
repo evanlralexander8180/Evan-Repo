@@ -273,3 +273,24 @@ div.center:not(.panel) { padding: 80px 0; display: grid; gap: 16px; justify-item
 .results.old { opacity: 0.35; }
 
 .sampled { color: var(--gold); font-size: 0.86rem; }
+
+/* teams */
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0; }
+.team { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.team.p0 > b { color: var(--p0); }
+.team.p1 > b { color: var(--p1); }
+.team ul { list-style: none; padding: 0; margin: 0; flex: 1; display: grid; gap: 4px; align-content: start; overflow-wrap: anywhere; }
+.team small, .roster small { color: var(--muted); }
+.team small.away, .roster small.away { color: var(--bad); }
+.roster { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 0.82rem; color: var(--muted); }
+.side.p1 .roster { justify-content: flex-end; }
+.roster li { padding: 1px 8px; border-radius: 999px; border: 1px solid transparent; overflow-wrap: anywhere; }
+.side.p0 .roster .up { color: var(--p0); border-color: var(--p0); font-weight: 700; }
+.side.p1 .roster .up { color: var(--p1); border-color: var(--p1); font-weight: 700; }
+.tag.who { color: var(--text); }
+.chatto { display: flex; gap: 6px; margin-top: 10px; }
+.chatto button { flex: 1; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 0; font-size: 0.82rem; color: var(--muted); }
+.chatto button.on { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+/* Rosters make the cards taller, so keep the clock level with the scores. */
+.scoreboard .clock { top: 59px; }
+@media (max-width: 560px) { .scoreboard .clock { top: 46px; } }

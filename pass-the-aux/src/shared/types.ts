@@ -23,7 +23,10 @@ export interface Breakdown {
 export interface FeedEntry {
   n: number;
   kind: 'play' | 'miss';
+  /** which side played it */
   by: number;
+  /** which teammate, in a team battle */
+  who?: string;
   track?: Track;
   points: number;
   breakdown: Breakdown[];
@@ -37,10 +40,17 @@ export interface PlayerView {
   id: number;
   name: string;
   rating: number;
+  connected: boolean;
+}
+
+/** One half of a battle: a single player, or a team. */
+export interface SideView {
+  /** the player's name, or the team's. Empty while nobody has taken a one-on-one seat. */
+  name: string;
   score: number;
   strikes: number;
   turnsLeft: number;
-  connected: boolean;
+  players: PlayerView[];
 }
 
 /** A connection a pick scored with. "beyonce / destinys child" is a group link. */
@@ -60,15 +70,21 @@ export type RoomStatus = 'waiting' | 'playing' | 'finished';
 export interface RoomView {
   code: string;
   status: RoomStatus;
-  players: PlayerView[];
+  teams: boolean;
+  sides: [SideView, SideView];
+  /** the side whose move it is */
   turn: number;
+  /** id of the player whose move it is */
+  up: number | null;
+  /** id of the player who can start a team battle */
+  host: number | null;
   freePlay: boolean;
   deadline: number | null;
   current: Track | null;
   feed: FeedEntry[];
   blocked: BlockedLink[];
   spectators: number;
-  /** player index, -1 for a draw, null while the match is live */
+  /** side index, -1 for a draw, null while the match is live */
   winner: number | null;
   ratingDelta: [number, number] | null;
   now: number;
@@ -104,7 +120,8 @@ export interface DailyBoard {
 export interface LobbyRoom {
   code: string;
   status: RoomStatus;
-  players: { name: string; rating: number; score: number }[];
+  teams: boolean;
+  sides: { name: string; score: number; players: { name: string; rating: number }[] }[];
   spectators: number;
 }
 
@@ -121,5 +138,7 @@ export interface ChatMessage {
   name: string;
   text: string;
   role: 'player' | 'spectator';
+  /** only the sender's team can see it */
+  team?: boolean;
   at: number;
 }

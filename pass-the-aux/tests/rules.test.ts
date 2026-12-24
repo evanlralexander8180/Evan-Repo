@@ -259,12 +259,12 @@ describe('room', () => {
     expect(room.start(1)).toBeNull();
     expect(room.play(2, t('Drake', 'Passionfruit'))).toMatch(/not your turn/i);
     room.play(1, t('Drake', "God's Plan"));
-    expect(room.players[0].score).toBe(0); // opener is a free pick
+    expect(room.sides[0].score).toBe(0); // opener is a free pick
     room.play(2, t('Future', 'Life Is Good (feat. Drake)'));
-    expect(room.players[1].score).toBe(2); // artist + quick draw
+    expect(room.sides[1].score).toBe(2); // artist + quick draw
     expect(room.play(1, t('Drake', "God's Plan"))).toMatch(/already played/i);
     room.play(1, t('Queen', "Don't Stop Me Now"));
-    expect(room.players[0].strikes).toBe(1);
+    expect(room.sides[0].strikes).toBe(1);
     expect(room.freePlay).toBe(true);
     room.dispose();
     vi.useRealTimers();
@@ -296,7 +296,7 @@ describe('room', () => {
     expect(room.feed.at(-1)!.reason).toBe('Off limits: artist "drake" for 3 more turns');
     room.play(1, t('Drake', 'Laugh Now')); // free pick, turn 2
     room.play(2, t('Drake', 'Nonstop')); // strike, turn 3
-    expect(room.players[1].strikes).toBe(2);
+    expect(room.sides[1].strikes).toBe(2);
     expect(room.view().blocked).toEqual([]);
     room.dispose();
     vi.useRealTimers();
@@ -321,6 +321,116 @@ describe('room', () => {
     room.leave(1);
     expect(room.status).toBe('finished');
     expect(room.winner).toBe(1);
+  });
+
+  it('gives every turn a full minute', () => {
+    expect(RULES.turnSeconds).toBe(60);
+  });
+
+  it('keeps a waiting seat through a dropped connection, but gives it up to someone who shows up', () => {
+    const room = new Room('TEST', graphs, { onChange: () => {}, onFinish: () => null });
+    room.join(users[0]);
+    room.setConnected(1, false); // off texting the code
+    room.join(users[1]);
+    expect(room.start(2)).toMatch(/stepped away/i);
+    room.join(users[0]);
+    expect(room.players).toHaveLength(2);
+    room.setConnected(1, false);
+    expect(room.join({ id: 3, username: 'cy', rating: 1000 })).toBeNull();
+    expect(room.players.map((p) => p.name).sort()).toEqual(['bo', 'cy']);
+  });
+});
+
+describe('team battles', () => {
+  const people = Array.from({ length: 9 }, (_, i) => ({ id: i + 1, username: `p${i + 1}`, rating: 1000 }));
+  /** Orange: 1, 3, 5. Teal: 2, 4. */
+  function setup(n = 5) {
+    const onFinish = vi.fn(() => null);
+    const room = new Room('TEAM', graphs, { onChange: () => {}, onFinish }, true);
+    people.slice(0, n).forEach((u) => room.join(u));
+    return { room, onFinish };
+  }
+  const names = (room: Room, side: number) => room.on(side).map((p) => p.name);
+
+  it('fills the smaller team, allows switching, and stops at four a side', () => {
+    const { room } = setup();
+    expect([names(room, 0), names(room, 1)]).toEqual([['p1', 'p3', 'p5'], ['p2', 'p4']]);
+    expect(room.join(people[0], 1)).toBeNull();
+    expect([names(room, 0), names(room, 1)]).toEqual([['p3', 'p5'], ['p1', 'p2', 'p4']]);
+    const { room: full } = setup(8);
+    expect(full.join(people[8])).toMatch(/full/i);
+    expect(full.join(people[0], 1)).toMatch(/full/i);
+    expect(names(full, 0)).toContain('p1'); // a refused switch leaves you where you were
+  });
+
+  it('lets only the host start, and needs both teams', () => {
+    const { room } = setup(2);
+    expect(room.start(2)).toMatch(/host/i);
+    room.join(people[1], 0);
+    expect(room.start(1)).toMatch(/at least one/i);
+    room.join(people[1], 1);
+    expect(room.start(1)).toBeNull();
+    expect(room.join(people[2])).toMatch(/already started/i);
+    room.dispose();
+  });
+
+  it('rotates teammates and shares the score and strikes', () => {
+    const { room } = setup();
+    room.start(1);
+    const order: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      order.push(room.up!);
+      expect(room.play(room.up! === 1 ? 3 : 1, t('X', 'Y'))).toMatch(/not your turn/i);
+      room.play(room.up!, t(`Artist ${i}`, i % 2 ? `Zed${i}` : `Word${i}`)); // alternates free picks and misses
+    }
+    expect(order).toEqual([1, 2, 3, 4, 5, 2, 1, 4]);
+    expect(room.sides[1].strikes).toBe(4); // two each from p2 and p4
+    expect(room.feed[2].who).toBe('p3');
+    expect(room.sides.map((s) => s.turnsLeft)).toEqual([6, 6]);
+    room.dispose();
+  });
+
+  it('hands the turn to a teammate when the player who is up drops, on the same clock', () => {
+    vi.useFakeTimers();
+    const { room } = setup();
+    room.start(1);
+    const deadline = room.deadline;
+    vi.advanceTimersByTime(20_000);
+    room.setConnected(1, false);
+    expect(room.up).toBe(3);
+    expect(room.deadline).toBe(deadline);
+    room.play(3, t('Drake', "God's Plan"));
+    room.play(2, t('Drake', 'Passionfruit'));
+    expect(room.up).toBe(5); // p1 is still away
+    room.dispose();
+    vi.useRealTimers();
+  });
+
+  it('forfeits only when a whole team has left', () => {
+    const { room, onFinish } = setup();
+    room.start(1);
+    room.leave(2);
+    expect(room.status).toBe('playing');
+    room.leave(4);
+    expect(room.status).toBe('finished');
+    expect(room.winner).toBe(0);
+    expect(onFinish).toHaveBeenCalledOnce();
+    expect(room.ratingDelta).toBeNull();
+  });
+
+  it('can go back to picking teams, with room for new people', () => {
+    const { room } = setup();
+    room.start(1);
+    room.leave(2);
+    room.leave(4);
+    expect(room.regroup(3)).toMatch(/host/i);
+    expect(room.regroup(1)).toBeNull();
+    expect(room.status).toBe('waiting');
+    expect([names(room, 0), names(room, 1)]).toEqual([['p1', 'p3', 'p5'], []]);
+    expect(room.join(people[6], 1)).toBeNull();
+    expect(room.start(1)).toBeNull();
+    expect(room.feed).toEqual([]);
+    room.dispose();
   });
 });
 

@@ -5,7 +5,7 @@ export interface Recap {
   kicker: string;
   headline: string;
   /** big numbers, one per side */
-  scores: { name: string; score: number }[];
+  scores: { name: string; score: number; roster?: string }[];
   feed: FeedEntry[];
   /** daily chains hide the songs, since everyone gets the same starting song */
   hideSongs: boolean;
@@ -64,6 +64,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
     const x = right ? W - 80 : 80;
     text(s.name, x, 320, 38, COLORS[i], 700, 440);
     text(String(s.score), x, 450, 130, COLORS[i], 900);
+    if (s.roster) text(s.roster, x, 490, 26, '#a39cb0', 600, 440);
   });
   c.textAlign = 'left';
 
@@ -87,7 +88,8 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
     c.fillRect(80, y, 8, height);
     const showSong = !miss && (!r.hideSongs || i === 0);
     const main = miss ? 'Strike' : showSong ? `${f.track!.title}, ${f.track!.artist}` : `Link ${feed.slice(1, i + 1).filter((x) => x.kind === 'play').length}`;
-    const sub = miss ? (r.hideSongs ? '' : (f.reason ?? '')) : linkNames(f, r.hideSongs);
+    const who = f.who ? `${f.who}  ·  ` : '';
+    const sub = who + (miss ? (r.hideSongs ? '' : (f.reason ?? '')) : linkNames(f, r.hideSongs));
     text(main, 112, y + row * 0.42, big, miss ? '#ff4d6d' : '#f4f0ea', 800, W - 330);
     const sample = f.breakdown.some((b) => b.pts >= 3);
     if (!(crowded && f.samples)) text(sub, 112, y + row * 0.76, small, sample ? GOLD : '#a39cb0', 600, W - 330);
@@ -97,7 +99,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
       c.textAlign = 'left';
     }
     // Naming the sample would hand a friend today's answer, so daily recaps only say there is one.
-    if (f.samples) text(r.hideSongs ? 'Contains a sample' : sampleLine(f.samples), 112, y + row * (crowded ? 0.76 : 1.1), small, GOLD, 600, W - 330);
+    if (f.samples) text(r.hideSongs ? 'Contains a sample' : (crowded ? who : '') + sampleLine(f.samples), 112, y + row * (crowded ? 0.76 : 1.1), small, GOLD, 600, W - 330);
     y += row * tall(f);
   });
 

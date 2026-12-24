@@ -1,6 +1,6 @@
 # Pass the Aux
 
-A live head-to-head music game. Two players trade songs. Every pick has to connect to the last one. Anyone can watch, chat, and react. No opponent around? Run the daily chain.
+A live head-to-head music game. Two players, or two teams, trade songs. Every pick has to connect to the last one. Anyone can watch, chat, and react. No opponent around? Run the daily chain.
 
 ## Run it
 
@@ -37,7 +37,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 | Bonus: both songs sample the same record | +4 |
 | Bonus: one song samples the other | +5 |
 
-- 40 seconds a turn, 10 turns each. The opener is a free pick.
+- 60 seconds a turn, 10 turns each. The opener is a free pick.
 - No connection, or no answer in time, is a strike. The opponent then gets a free pick. Five strikes loses the match.
 - Search by song or artist. Apple handles close misspellings.
 - No repeating a song in a match.
@@ -46,9 +46,17 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
 
+### Team battles
+
+- Two teams, up to 4 a side. Uneven teams are fine. Everyone picks a side in the room, and the host starts it.
+- Teammates take turns answering. The team shares its score, 10 turns, and 5 strikes.
+- Team chat is private to the team. If whoever is up drops out, a teammate takes over on the same clock.
+- A team forfeits only when all of its players have left.
+- Team battles don't change ratings and aren't saved.
+
 ### Solo
 
-- **Daily chain:** everyone gets the same starting song. 10 links, 40 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. One run per account per day, new song at midnight Eastern.
+- **Daily chain:** everyone gets the same starting song. 10 links, 60 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
 After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers.

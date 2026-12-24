@@ -3,6 +3,8 @@ import { RULES } from '../shared/rules';
 import type { LobbyRoom, User } from '../shared/types';
 import { api, socket } from './net';
 
+const seated = (r: LobbyRoom) => r.sides.flatMap((s) => s.players);
+
 export function Lobby({ user, needLogin }: { user: User | null; needLogin: () => void }) {
   const [rooms, setRooms] = useState<LobbyRoom[]>([]);
   const [code, setCode] = useState('');
@@ -27,6 +29,12 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
   const open = rooms.filter((r) => r.status === 'waiting');
   const live = rooms.filter((r) => r.status === 'playing');
 
+  function create(mode: 'solo' | 'teams') {
+    if (!user) return needLogin();
+    creating.current = true;
+    socket.emit('room:create', mode);
+  }
+
   return (
     <div className="lobby">
       <section className="hero">
@@ -38,13 +46,8 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           Land a sample and the bonus is yours.
         </p>
         <div className="hero-actions">
-          <button className="primary" data-testid="create" onClick={() => {
-              if (!user) return needLogin();
-              creating.current = true;
-              socket.emit('room:create');
-            }}>
-            Start a battle
-          </button>
+          <button className="primary" data-testid="create" onClick={() => create('solo')}>Start a battle</button>
+          <button className="ghost bigghost" data-testid="create-teams" onClick={() => create('teams')}>Team battle</button>
           <a className="ghost bigghost" href="#/solo" data-testid="solo-link">Play solo</a>
           <form
             className="join"
@@ -72,9 +75,9 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           {live.map((r) => (
             <a key={r.code} className="roomcard live" href={`#/room/${r.code}`}>
               <span className="vs">
-                <b className="p0">{r.players[0]?.name}</b> <em>{r.players[0]?.score}</em>
+                <b className="p0">{r.sides[0].name}</b> <em>{r.sides[0].score}</em>
                 <i>vs</i>
-                <em>{r.players[1]?.score}</em> <b className="p1">{r.players[1]?.name}</b>
+                <em>{r.sides[1].score}</em> <b className="p1">{r.sides[1].name}</b>
               </span>
               <span className="meta">{r.spectators} watching · Watch</span>
             </a>
@@ -84,9 +87,13 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           {open.map((r) => (
             <a key={r.code} className="roomcard" href={`#/room/${r.code}`}>
               <span className="vs">
-                <b className="p0">{r.players[0]?.name}</b> <i>{r.players[0]?.rating}</i>
+                <b className="p0">{seated(r)[0].name}</b> <i>{r.teams ? 'Team battle' : seated(r)[0].rating}</i>
               </span>
-              <span className="meta">{r.players.length < 2 ? 'Needs an opponent · Join' : 'About to start · Watch'}</span>
+              <span className="meta">
+                {r.teams
+                  ? `${seated(r).length} of ${RULES.teamMax * 2} in · Join`
+                  : seated(r).length < 2 ? 'Needs an opponent · Join' : 'About to start · Watch'}
+              </span>
             </a>
           ))}
         </div>
@@ -104,7 +111,8 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             </tbody>
           </table>
           <ul>
-            <li>{RULES.turnSeconds} seconds a turn, {RULES.turnsPerPlayer} turns each.</li>
+            <li>{RULES.turnSeconds} seconds a turn, {RULES.turnsPerSide} turns each.</li>
+            <li>Team battles: up to {RULES.teamMax} a side. Teammates take turns and share the score, turns, and strikes. No rating change.</li>
             <li>No connection or no answer is a strike. {RULES.maxStrikes} strikes and you lose.</li>
             <li>Search by song or artist. Close spelling is fine.</li>
             <li>An artist or word can score {RULES.maxInARow === 2 ? 'twice' : `${RULES.maxInARow} times`} in a row. Then it's off limits for {RULES.restTurns} turns, for both of you.</li>

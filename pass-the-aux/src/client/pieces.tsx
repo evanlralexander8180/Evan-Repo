@@ -202,7 +202,7 @@ export function Feed({ feed, names }: { feed: FeedEntry[]; names: string[] }) {
   return (
     <ol className="feed">
       {entries.map((f) => (
-        <FeedRow key={f.n} f={f} name={names[f.by] ?? ''} />
+        <FeedRow key={f.n} f={f} name={f.who ?? names[f.by] ?? ''} />
       ))}
     </ol>
   );
@@ -231,6 +231,7 @@ function FeedRow({ f, name }: { f: FeedEntry; name: string }) {
           <b>{t.title}</b>
           <i>{t.artist}</i>
           <span className="links">
+            {f.who && <span className="tag who">{f.who}</span>}
             {f.breakdown.map((b, i) => (
               <span key={i} className={b.pts >= 3 ? 'tag gold' : 'tag'}>
                 {b.label}
