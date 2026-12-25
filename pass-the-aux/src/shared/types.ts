@@ -103,6 +103,8 @@ export interface RoomView {
   spectators: number;
   /** side index, -1 for a draw, null while the match is live */
   winner: number | null;
+  /** the match ended because the other side walked out */
+  forfeit: boolean;
   ratingDelta: [number, number] | null;
   now: number;
 }

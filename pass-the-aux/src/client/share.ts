@@ -100,7 +100,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
   c.textAlign = 'center';
   let size = 88;
   do c.font = `600 ${size}px ${FONT}`;
-  while (c.measureText(r.headline).width > W - 200 && (size -= 4) > 48);
+  while (c.measureText(r.headline).width > W - 200 && (size -= 4) > 36);
   text(r.headline, W / 2, 226, size, '#fff', 600, W - 200);
 
   const two = r.scores.length > 1;

@@ -147,7 +147,10 @@ function painter(
     } else if (over) {
       const p = ease((at - list.length) * hold * 2);
       c.globalAlpha = p;
-      text(r.headline, W / 2, 480, r.headline.length > 18 ? 74 : 104);
+      let size = r.headline.length > 18 ? 74 : 104;
+      do c.font = `600 ${size}px ${FONT}`;
+      while (c.measureText(r.headline).width > W - 140 && (size -= 4) > 40);
+      text(r.headline, W / 2, 480, size);
       r.scores.forEach((s, k) => {
         const x = two ? W * (k ? 0.7 : 0.3) : W / 2;
         text(s.name, x, 640, 42, '#fff', 600, 420);

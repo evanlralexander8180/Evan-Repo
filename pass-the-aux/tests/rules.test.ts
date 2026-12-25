@@ -341,6 +341,7 @@ describe('room', () => {
     for (let i = 0; i < 1; i++) vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5);
     expect(room.status).toBe('finished');
     expect(room.winner).toBe(1);
+    expect(room.view().forfeit).toBe(false); // struck out, didn't walk out
     expect(onFinish).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
@@ -369,8 +370,10 @@ describe('room', () => {
     room.play(2, t('Daft Punk', 'Harder, Better, Faster, Stronger'));
     expect(room.view().blocked).toHaveLength(1);
     room.leave(2);
+    expect(room.view().forfeit).toBe(true);
     room.join(users[1]);
     room.start(1);
+    expect(room.view().forfeit).toBe(false);
     expect(room.view().blocked).toEqual([]);
     room.dispose();
   });
@@ -476,6 +479,7 @@ describe('team battles', () => {
     expect(room.winner).toBe(0);
     expect(onFinish).toHaveBeenCalledOnce();
     expect(room.ratingDelta).toBeNull();
+    expect(room.view().forfeit).toBe(true);
   });
 
   it('can go back to picking teams, with room for new people', () => {

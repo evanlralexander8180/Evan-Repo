@@ -46,6 +46,7 @@ export class Room {
   deadline: number | null = null;
   feed: FeedEntry[] = [];
   winner: number | null = null;
+  forfeit = false;
   ratingDelta: [number, number] | null = null;
   lastActive = Date.now();
 
@@ -130,7 +131,10 @@ export class Room {
     p.connected = false;
     p.left = true;
     if (this.status === 'playing') {
-      if (this.on(p.side).every((q) => q.left)) this.finish(1 - p.side);
+      if (this.on(p.side).every((q) => q.left)) {
+        this.forfeit = true;
+        this.finish(1 - p.side);
+      }
       else {
         this.cover();
         this.changed();
@@ -177,6 +181,7 @@ export class Room {
     this.feed = [];
     this.chain = new Chain(this.graphs);
     this.winner = null;
+    this.forfeit = false;
     this.ratingDelta = null;
     this.freePlay = true;
     this.up = null;
@@ -325,6 +330,7 @@ export class Room {
       blocked: this.chain.blocked(),
       spectators: this.spectators,
       winner: this.winner,
+      forfeit: this.forfeit,
       ratingDelta: this.ratingDelta,
       now: Date.now(),
     };

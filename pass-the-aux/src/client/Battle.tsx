@@ -340,7 +340,7 @@ function Invite({ room, quiet }: { room: RoomView; quiet?: boolean }) {
 function battleRecap(room: RoomView): Recap {
   const [a, b] = room.sides;
   const w = room.winner;
-  const headline = w === null || w === -1 ? 'Dead even.' : `${room.sides[w].name} takes it.`;
+  const headline = w === null || w === -1 ? 'Dead even.' : `${room.sides[w].name} ${room.forfeit ? 'wins by forfeit' : 'takes it'}.`;
   return {
     kicker: room.teams ? 'Team battle' : 'Battle recap',
     headline,
