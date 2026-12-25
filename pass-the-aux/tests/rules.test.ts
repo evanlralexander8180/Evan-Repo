@@ -51,6 +51,25 @@ describe('title words', () => {
     expect(titleWords('Good Days')).toContain('day');
     expect(titleWords('It Was a Good Day')).toContain('day');
   });
+  const same = (a: string, b: string) => titleWords(a).some((w) => titleWords(b).includes(w));
+  it('hears past slang spellings', () => {
+    for (const [a, b] of [
+      ['Playas Gon Play', 'Players'], ['Playaz Club', 'Player'], ['Gangsta Nation', 'Gangsters'], ["Rollin'", 'Rolling Stone'], ['Rollin', 'Rolling Stone'],
+      ['Luv U Better', 'Love On Top'], ['Boyz', 'Boy'], ['Ladies Night', 'Lady'], ['Hot in Herre Tonite', 'Tonight'], ['Shake Ya Thang', 'Wild Thing'],
+      ['Killa Cam', 'Killers'], ['Brotha', 'Brothers'], ['2 Step', 'Two Weeks'], ['Kisses', 'Kiss'],
+    ]) expect([a, b, same(a, b)]).toEqual([a, b, true]);
+  });
+  it("doesn't stretch it to different words", () => {
+    for (const [a, b] of [['Mama', 'Mamer'], ['Thin', 'Thing'], ['Paris', 'Pari'], ["She's Gone", 'Sh Boom'], ['Tha Block', 'Da Way'], ['Kinda', 'Kinder'], ['Bus', 'Bu']])
+      expect([a, b, same(a, b)]).toEqual([a, b, false]);
+  });
+  it('counts words in parentheses, but not labels or features', () => {
+    expect(titleWords('(You Drive Me) Crazy')).toEqual(['crazy', 'drive']);
+    expect(titleWords('Kiss Kiss [Bang Bang]')).toEqual(['kiss', 'bang']);
+    expect(titleWords('Fool (The Way We Live)')).toEqual(['fool', 'way', 'live']);
+    for (const label of ['(Remix)', '(Radio Edit)', '(2011 Remastered Version)', '(Live)', '[Live at Wembley]', '(feat. Drake)', '(A Cappella)', '(From "Frozen")', "(Taylor's Version)", '(Sped Up)', '(En Vivo)', '(with Drake)'])
+      expect([label, titleWords(`Crazy ${label}`)]).toEqual([label, ['crazy']]);
+  });
   it('treats different releases as one song', () => {
     expect(songKey(t('Michael Jackson', 'Billie Jean - 2012 Remaster'))).toBe(songKey(t('Michael Jackson', 'Billie Jean')));
   });
@@ -59,22 +78,27 @@ describe('title words', () => {
 describe('links and scoring', () => {
   it('scores artist and title links', () => {
     const artist = evaluate(t('Drake', "God's Plan"), t('Future', 'Life Is Good (feat. Drake)'), [], graphs);
-    expect(score(artist, 30)!.points).toBe(1);
+    expect(score(artist, 60)!.points).toBe(1);
     const title = evaluate(t('SZA', 'Good Days'), t('Ice Cube', 'It Was a Good Day'), [], graphs);
-    expect(score(title, 30)!.points).toBe(2);
+    expect(score(title, 60)!.points).toBe(2);
     const both = evaluate(t('Beyoncé', 'Love On Top'), t('Beyoncé', 'Drunk in Love (feat. JAY-Z)'), [], graphs);
-    expect(score(both, 30)!.points).toBe(3);
+    expect(score(both, 60)!.points).toBe(3);
   });
   it('adds the quick draw bonus', () => {
     const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), [], graphs);
-    expect(score(ev, 5)!.points).toBe(2);
+    expect(score(ev, 5)!.points).toBe(2 + 55); // artist, quick draw, 55 seconds left
+  });
+  it('adds the seconds left, the way the clock shows them', () => {
+    const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), [], graphs);
+    expect([18.5, 59.2, 60, 63].map((s) => score(ev, s)!.points)).toEqual([1 + 42, 1 + 1, 1, 1]);
+    expect(score(ev, 18.5)!.breakdown.at(-1)).toEqual({ label: 'Time left', pts: 42, time: true });
   });
   it('returns null with no connection', () => {
-    expect(score(evaluate(t('Drake', 'Passionfruit'), t('Queen', "Don't Stop Me Now"), [], graphs), 30)).toBeNull();
+    expect(score(evaluate(t('Drake', 'Passionfruit'), t('Queen', "Don't Stop Me Now"), [], graphs), 60)).toBeNull();
   });
   it('blocks a link that is off limits', () => {
     const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), closed([{ kind: 'artist', value: 'drake' }]), graphs);
-    expect(score(ev, 30)).toBeNull();
+    expect(score(ev, 60)).toBeNull();
     expect(ev.blocked).toContain('drake');
   });
   it('finds sample bonuses in either direction', () => {
@@ -86,9 +110,9 @@ describe('links and scoring', () => {
     expect(graph.links(stronger, t('Daft Punk', 'One More Time'))[0].kind).toBe('artist');
     expect(graph.links(stronger, t('Drake', 'Passionfruit'))).toEqual([]);
     // direct sample + shared word "stronger" = 5 + 2
-    expect(score(evaluate(stronger, hbfs, [], graphs), 30)!.points).toBe(7);
+    expect(score(evaluate(stronger, hbfs, [], graphs), 60)!.points).toBe(7);
     // a sample alone is a valid connection
-    expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), [], graphs), 30)!.points).toBe(3);
+    expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), [], graphs), 60)!.points).toBe(3);
   });
   it("does not credit a remix's sample to the original", () => {
     const g = new SampleGraph([['2Pac', 'California Love (remix)', 'Kleeer', 'Intimate Connection']]);
@@ -101,11 +125,11 @@ describe('links and scoring', () => {
     expect(g.links(t('Ice Cube', 'It Was a Good Day'), t('The Isley Brothers', 'Footsteps in the Dark'))[0].kind).toBe('direct');
   });
   it('burns a sampled record and a sampled artist', () => {
-    const first = score(evaluate(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'), [], graphs), 30)!;
+    const first = score(evaluate(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'), [], graphs), 60)!;
     expect(first.links).toEqual([{ kind: 'sample', value: 'genius of love by tom tom club' }]);
-    expect(score(evaluate(t('Latto', 'Big Energy'), t('Mariah Carey', 'Fantasy'), closed(first.links), graphs), 30)).toBeNull();
+    expect(score(evaluate(t('Latto', 'Big Energy'), t('Mariah Carey', 'Fantasy'), closed(first.links), graphs), 60)).toBeNull();
     const artist = closed([{ kind: 'sample', value: 'stevie wonder' }]);
-    expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), artist, graphs), 30)).toBeNull();
+    expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), artist, graphs), 60)).toBeNull();
   });
   it('elo is zero-sum', () => {
     expect(elo(1000, 1000, 1)).toEqual([16, -16]);
@@ -117,16 +141,16 @@ describe('group links', () => {
   const beyonce = t('Beyoncé', 'Halo');
   const dc = t("Destiny's Child", 'Say My Name');
   it('counts a current or former member, in both directions', () => {
-    expect(score(evaluate(beyonce, dc, [], graphs), 30)!.points).toBe(1);
-    expect(score(evaluate(dc, beyonce, [], graphs), 30)!.points).toBe(1);
-    expect(score(evaluate(t('Fugees', 'Ready or Not'), t('Lauryn Hill', 'Ex-Factor'), [], graphs), 30)!.points).toBe(1);
-    expect(score(evaluate(t('Ice Cube', 'Check Yo Self'), t('N.W.A.', 'Express Yourself'), [], graphs), 30)!.points).toBe(1);
+    expect(score(evaluate(beyonce, dc, [], graphs), 60)!.points).toBe(1);
+    expect(score(evaluate(dc, beyonce, [], graphs), 60)!.points).toBe(1);
+    expect(score(evaluate(t('Fugees', 'Ready or Not'), t('Lauryn Hill', 'Ex-Factor'), [], graphs), 60)!.points).toBe(1);
+    expect(score(evaluate(t('Ice Cube', 'Check Yo Self'), t('N.W.A.', 'Express Yourself'), [], graphs), 60)!.points).toBe(1);
   });
   it('does not count two members of the same group', () => {
-    expect(score(evaluate(beyonce, t('Kelly Rowland', 'Motivation'), [], graphs), 30)).toBeNull();
+    expect(score(evaluate(beyonce, t('Kelly Rowland', 'Motivation'), [], graphs), 60)).toBeNull();
   });
   it('blocks bouncing between a member and the group', () => {
-    const first = score(evaluate(beyonce, dc, [], graphs), 30)!;
+    const first = score(evaluate(beyonce, dc, [], graphs), 60)!;
     const back = evaluate(dc, t('Beyoncé', 'Formation'), closed(first.links), graphs);
     expect(score(back, 30)).toBeNull();
     expect(back.blocked).toContain('group');
@@ -188,7 +212,7 @@ describe('back to back limits', () => {
 
   it('still allows a pick that has another open link', () => {
     const chain = drakeTwice();
-    const result = chain.connect(t('Drake', 'Song2 Again'), 30);
+    const result = chain.connect(t('Drake', 'Song2 Again'), 60);
     expect(result).toMatchObject({ ok: true, score: { points: 2 } }); // the word only
   });
 
@@ -260,13 +284,29 @@ describe('room', () => {
     expect(room.start(1)).toBeNull();
     expect(room.play(2, t('Drake', 'Passionfruit'))).toMatch(/not your turn/i);
     room.play(1, t('Drake', "God's Plan"));
-    expect(room.sides[0].score).toBe(0); // opener is a free pick
+    expect(room.sides[0].score).toBe(60); // a free pick earns its time and nothing else
     room.play(2, t('Future', 'Life Is Good (feat. Drake)'));
-    expect(room.sides[1].score).toBe(2); // artist + quick draw
+    expect(room.sides[1].score).toBe(62); // artist, quick draw, 60 seconds left
     expect(room.play(1, t('Drake', "God's Plan"))).toMatch(/already played/i);
     room.play(1, t('Queen', "Don't Stop Me Now"));
     expect(room.sides[0].strikes).toBe(1);
     expect(room.freePlay).toBe(true);
+    room.dispose();
+    vi.useRealTimers();
+  });
+
+  it('times a pick from when it was sent, but never from the turn before', () => {
+    vi.useFakeTimers();
+    const { room } = setup();
+    room.start(1);
+    vi.advanceTimersByTime(10_000);
+    const sent = Date.now();
+    vi.advanceTimersByTime(3_000); // the song lookup was slow
+    room.play(1, t('Drake', "God's Plan"), sent);
+    expect(room.sides[0].score).toBe(50);
+    vi.advanceTimersByTime(20_000);
+    room.play(2, t('Drake', 'Passionfruit'), sent); // sent before this turn began
+    expect(room.sides[1].score).toBe(41);
     room.dispose();
     vi.useRealTimers();
   });
@@ -468,7 +508,7 @@ describe('solo', () => {
     expect(solo.view()).toMatchObject({ strikes: 1, links: 0, current: { title: 'No Scrubs' } });
     expect(solo.feed.map((f) => [f.kind, !!f.free])).toEqual([['play', true], ['miss', false], ['play', true]]);
     solo.play(t('TLC', 'Waterfalls')); // links to the new song
-    expect(solo.view()).toMatchObject({ score: 2, links: 1, strikes: 1 });
+    expect(solo.view()).toMatchObject({ score: 62, links: 1, strikes: 1 });
     expect(solo.play(t('TLC', 'No Scrubs'))).toMatch(/already in your chain/i);
     vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5); // timing out deals one too
     expect(solo.view()).toMatchObject({ strikes: 2, current: { title: 'Bohemian Rhapsody' } });

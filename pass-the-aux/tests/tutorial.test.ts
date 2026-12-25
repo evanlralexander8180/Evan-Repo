@@ -43,6 +43,11 @@ group('scoring moment', () => {
     expect(words(t('Beyoncé', 'Halo'), t('Destiny’s Child', 'Bills, Bills, Bills'))).toMatchObject({ headline: 'Same family' });
   });
 
+  it('shows both spellings when they differ', () => {
+    expect(words(t('Dreezy', 'Playas'), t('Coi Leray', 'Players')).headline).toBe('“playas” meets “players”');
+    expect(words(t('A', "Rollin'"), t('B', 'Rolling')).headline).toBe('Both say “rolling”');
+  });
+
   it('gets the direction of a sample right both ways', () => {
     const flip = t('The Notorious B.I.G.', 'Juicy');
     const original = t('Mtume', 'Juicy Fruit');

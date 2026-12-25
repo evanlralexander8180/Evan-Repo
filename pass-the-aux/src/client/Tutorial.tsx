@@ -68,7 +68,7 @@ export function Tutorial({ kind, go, done }: { kind: Kind; go: string; done: () 
   const best = picked === 0;
   const pick = picked === null ? null : full(lesson.picks[picked].track);
   const on = lesson && full(lesson.on);
-  const moment: Moment | null = best ? { kind: 'hit', prev: on, next: pick!, points: lesson.picks[0].points, cousins: step === 1, quick: false, ...lessonWords(step, on, pick!) } : null;
+  const moment: Moment | null = best ? { kind: 'hit', prev: on, next: pick!, points: lesson.picks[0].points, cousins: step === 1, quick: false, time: 0, ...lessonWords(step, on, pick!) } : null;
   const current = best ? pick! : on;
   // The practice sample plays the original into the flip, the same as the real thing.
   const feed: FeedEntry[] = best ? practiceFeed(step, on, pick!) : [];
@@ -122,6 +122,7 @@ export function Tutorial({ kind, go, done }: { kind: Kind; go: string; done: () 
             <div className="lines">
               <div className="line"><span>Miss, or time runs out</span><span>Strike</span></div>
               <div className="line"><span>After a strike</span><span>{kind === 'battle' ? 'They get a free pick' : 'You get a new song'}</span></div>
+              <div className="line"><span>Every second left on the clock</span><span>+1</span></div>
               <div className="line"><span>Answer in {RULES.speedBonusSeconds} seconds</span><span>+{RULES.points.speed}</span></div>
               <div className="line"><span>Same link twice</span><span>Rests {RULES.restTurns} turns</span></div>
             </div>

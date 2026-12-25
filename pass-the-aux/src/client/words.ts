@@ -1,4 +1,4 @@
-import { cleanTitle, creditName } from '../shared/rules';
+import { cleanTitle, creditName, wordsIn } from '../shared/rules';
 import type { FeedEntry, Track } from '../shared/types';
 
 export interface Hit {
@@ -11,6 +11,8 @@ export interface Hit {
   /** a sample landed, the biggest thing that can happen */
   cousins: boolean;
   quick: boolean;
+  /** points from the clock, already counted in `points` */
+  time: number;
 }
 export interface Miss {
   kind: 'miss';
@@ -21,6 +23,13 @@ export type Moment = Hit | Miss;
 
 const q = (title: string) => `“${cleanTitle(title)}”`;
 const credit = (name: string, ...songs: Track[]) => songs.map((s) => creditName(s, name)).find(Boolean) ?? name;
+
+/** “Playas” and “Players” match, so show how each title writes it. */
+function sayWord(word: string, prev: Track, next: Track): string {
+  const a = wordsIn(prev.title).get(word) ?? word;
+  const b = wordsIn(next.title).get(word) ?? word;
+  return a === b ? `Both say “${b}”` : `“${a}” meets “${b}”`;
+}
 
 /** Say how two songs connect, in words. The biggest link leads. */
 export function describe(prev: Track, next: Track, f: Pick<FeedEntry, 'breakdown'>): { headline: string; line: string } {
@@ -39,7 +48,7 @@ export function describe(prev: Track, next: Track, f: Pick<FeedEntry, 'breakdown
     return { headline: 'They’re cousins.', line };
   }
   const family = group?.split(' / ').map((n) => credit(n, next, prev)).join(' and ');
-  if (word) return { headline: `Both say “${word}”`, line: artist ? `And both by ${credit(artist, next, prev)}` : family ? `And it’s family: ${family}` : '' };
+  if (word) return { headline: sayWord(word, prev, next), line: artist ? `And both by ${credit(artist, next, prev)}` : family ? `And it’s family: ${family}` : '' };
   if (artist) return { headline: 'Same artist', line: credit(artist, next, prev) };
   return { headline: 'Same family', line: family ?? '' };
 }
@@ -59,6 +68,7 @@ export function momentOf(feed: FeedEntry[], fresh: FeedEntry[], name?: (f: FeedE
     ...describe(prev, f.track!, f),
     cousins: f.breakdown.some((b) => b.sample),
     quick: f.breakdown.some((b) => b.label === 'Quick draw'),
+    time: f.breakdown.find((b) => b.time)?.pts ?? 0,
   };
 }
 

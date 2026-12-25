@@ -33,7 +33,7 @@ export function fit(c: CanvasRenderingContext2D, text: string, max: number): str
 
 /** "Title word "love"" becomes "Title word" when songs are hidden. */
 function linkNames(f: FeedEntry, hide: boolean): string {
-  return f.breakdown.map((b) => (hide ? b.label.replace(/(:| ").*$/, '') : b.label)).join('  ·  ');
+  return f.breakdown.map((b) => (b.time ? `${b.pts} sec left` : hide ? b.label.replace(/(:| ").*$/, '') : b.label)).join('  ·  ');
 }
 
 /** "Samples Juicy Fruit by Mtume, +1 more" */
@@ -140,9 +140,9 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
     const who = f.who ? `${f.who}  ·  ` : '';
     const sub = who + (miss ? (r.hideSongs ? '' : (f.reason ?? '')) : linkNames(f, r.hideSongs));
     text(main, (two ? 116 : 80), y + row * 0.42, big, miss ? BAD : '#fff', 600, W - 330);
-    const sample = f.breakdown.some((b) => b.pts >= 3);
+    const sample = f.breakdown.some((b) => b.pts >= 3 && !b.time);
     if (!(crowded && f.samples)) text(sub, (two ? 116 : 80), y + row * 0.76, small, sample ? '#fff' : MUTED, sample ? 600 : 500, W - 330);
-    if (!miss && !f.free) {
+    if (!miss && (f.points > 0 || !f.free)) {
       c.textAlign = 'right';
       text(`+${f.points}`, W - 80, y + row * 0.58, big * 1.2, two ? SIDES[f.by] : '#fff', 600);
       c.textAlign = 'left';
@@ -161,7 +161,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
 export function symbols(feed: FeedEntry[]): string {
   return feed
     .filter((f) => !f.free)
-    .map((f) => (f.kind === 'miss' ? '❌' : f.breakdown.some((b) => b.pts >= 3) ? '💎' : '🔗'))
+    .map((f) => (f.kind === 'miss' ? '❌' : f.breakdown.some((b) => b.pts >= 3 && !b.time) ? '💎' : '🔗'))
     .join('');
 }
 

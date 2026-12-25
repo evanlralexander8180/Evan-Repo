@@ -138,7 +138,7 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
 .headline { font-size: clamp(23px, 6.6vw, 36px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.06; max-width: 520px; overflow-wrap: anywhere; animation: settle 0.35s 0.3s ease-out backwards; }
 .linkline { font-size: 16px; font-weight: 500; line-height: 1.25; max-width: 440px; overflow-wrap: anywhere; animation: settle 0.35s 0.38s ease-out backwards; }
 .slam { display: inline-flex; align-items: center; gap: 10px; font-size: clamp(38px, 11vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; animation: slam 0.38s 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
-.slam small { letter-spacing: 0; font-weight: 600; background: rgba(0, 0, 0, 0.3); padding: 5px 11px; border-radius: 999px; line-height: 1.2; }
+.slam small { font-size: 14px; white-space: nowrap; letter-spacing: 0; font-weight: 600; background: rgba(0, 0, 0, 0.3); padding: 5px 11px; border-radius: 999px; line-height: 1.2; }
 .moment.miss .headline { font-size: clamp(38px, 11vw, 58px); animation: shake 0.42s ease-out; }
 @keyframes meet-left { from { transform: translateX(-46vw); opacity: 0; } }
 @keyframes meet-right { from { transform: translateX(46vw); opacity: 0; } }
@@ -379,3 +379,4 @@ progress::-moz-progress-bar { background: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+@media (max-height: 600px) { .tutorial .line { min-height: 0; padding-block: 9px; } }

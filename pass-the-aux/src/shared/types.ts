@@ -28,6 +28,8 @@ export interface Breakdown {
   label: string;
   pts: number;
   link?: Link;
+  /** seconds left on the clock, as opposed to points for the connection */
+  time?: true;
   sample?: SampleInfo;
 }
 
@@ -70,6 +72,8 @@ export interface SideView {
 export interface Link {
   kind: 'artist' | 'group' | 'title' | 'sample';
   value: string;
+  /** the word as the title writes it, when that isn't the form it's matched in */
+  say?: string;
 }
 
 /** A link that can't score right now. */

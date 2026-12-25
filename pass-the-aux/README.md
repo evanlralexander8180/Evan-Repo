@@ -34,6 +34,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 |---|---|
 | Same artist (features count), or one is a current or former member of the other | +1 |
 | Shared word in the title | +2 |
+| Every second left on the clock when a song goes down, free picks included | +1 |
 | Answer inside 10 seconds | +1 |
 | Bonus: the pick is by an artist the last song sampled | +3 |
 | Bonus: both songs sample the same record | +4 |
@@ -45,6 +46,9 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - No repeating a song in a match.
 - The same artist or title word can score twice in a row, by either player. After that it is off limits to both for the next 3 turns, counting every turn (misses too), then it comes back.
 - Samples and group links work once per match.
+- Spelling is loose for title words: "Playas" matches "Players", "Rollin'" matches "Rolling", "Luv" matches "Love". The rules are in `src/shared/spelling.ts`.
+- Words in parentheses count. Labels don't (Remix, Radio Edit, Remastered, Live), or every remix would connect to every other. Neither do featured artists there, since they already count as artists.
+- Time points use the moment the pick reaches the server, so a slow song lookup doesn't cost anything. Songs the game deals in solo earn nothing.
 - Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
 
@@ -94,6 +98,7 @@ All numbers live in `RULES` in `src/shared/rules.ts`.
 ## Layout
 
 ```
+src/shared/spelling.ts  when two title words count as the same word, and what counts in parentheses
 src/shared/rules.ts   link detection, scoring, sample graph, Elo (pure, tested)
 src/server/chain.ts   which links are off limits, song repeats, shared by battles and solo
 src/server/game.ts    Room: a live battle, turns and timers

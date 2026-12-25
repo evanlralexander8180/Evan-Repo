@@ -362,9 +362,10 @@ io.on('connection', (socket) => {
   socket.on('game:play', async (trackId: unknown) => {
     const r = room();
     if (!r || !s.user || s.role !== 'player') return;
+    const at = Date.now();
     const track = await getTrack(String(trackId ?? ''));
     if (!track) return fail("Couldn't load that song. Search again.");
-    const err = r.play(s.user.id, track);
+    const err = r.play(s.user.id, track, at);
     if (err) fail(err);
   });
 
@@ -388,9 +389,10 @@ io.on('connection', (socket) => {
   socket.on('solo:play', async (trackId: unknown) => {
     const run = s.user ? solos.get(s.user.id) : undefined;
     if (!run) return fail('That run is over. Start a new one.');
+    const at = Date.now();
     const track = await getTrack(String(trackId ?? ''));
     if (!track) return fail("Couldn't load that song. Search again.");
-    const err = run.play(track);
+    const err = run.play(track, at);
     if (err) fail(err);
   });
 

@@ -37,7 +37,7 @@ export function Blocked({ links }: { links: BlockedLink[] }) {
       <span>
         {BLOCK_GROUPS.flatMap(({ kinds }) => links.filter((l) => kinds.includes(l.kind))).map((l) => (
           <span className="link-off" key={l.kind + l.value}>
-            {l.kind === 'title' ? `“${l.value}”` : <b>{l.value}</b>}
+            {l.kind === 'title' ? `“${l.say ?? l.value}”` : <b>{l.value}</b>}
             {l.turnsLeft === null ? '' : ` for ${l.turnsLeft} turn${l.turnsLeft === 1 ? '' : 's'}`}
           </span>
         ))}
@@ -219,7 +219,7 @@ function FeedRow({ f, name }: { f: FeedEntry; name: string }) {
           <span className="links">
             {f.who && <span className="tag who">{f.who}</span>}
             {f.breakdown.map((b, i) => (
-              <span key={i} className={b.pts >= 3 ? 'tag gold' : 'tag'}>
+              <span key={i} className={b.pts >= 3 && !b.time ? 'tag gold' : 'tag'}>
                 {b.label}
                 {b.pts > 0 ? ` +${b.pts}` : ''}
               </span>
@@ -227,7 +227,7 @@ function FeedRow({ f, name }: { f: FeedEntry; name: string }) {
           </span>
           {f.samples?.slice(0, 3).map((s) => <SampleTap key={s} name={s}>Samples </SampleTap>)}
         </div>
-        <div className="pts">{f.free ? '' : `+${f.points}`}</div>
+        <div className="pts">{f.points > 0 || !f.free ? `+${f.points}` : ''}</div>
       </div>
     </li>
   );

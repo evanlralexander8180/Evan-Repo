@@ -53,12 +53,13 @@ export function MomentCard({ at, skip }: { at: Moment; skip?: () => void }) {
       </button>
     );
   }
+  const extras = [at.time > 0 && `${at.time} for time`, at.quick && 'Quick draw'].filter(Boolean).join(' · ');
   return (
     <button className={`moment ${at.cousins ? 'cousins' : ''}`} onClick={skip} data-testid="moment">
       <span className="pair" aria-hidden="true"><Cover track={at.prev} /><Cover track={at.next} /></span>
       <span className="headline">{at.headline}</span>
       <span className="linkline">{at.line}</span>
-      <span className="slam">+<Count to={at.points} from={0} />{at.quick && <small>Quick draw</small>}</span>
+      <span className="slam">+<Count to={at.points} from={0} />{extras && <small>{extras}</small>}</span>
       <Hearing />
     </button>
   );

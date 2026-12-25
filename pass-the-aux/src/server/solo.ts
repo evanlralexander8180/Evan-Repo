@@ -1,4 +1,4 @@
-import { RULES, withSamples } from '../shared/rules';
+import { RULES, secondsInto, withSamples } from '../shared/rules';
 import type { Starter } from '../../data/starters';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, SoloView, Track } from '../shared/types';
@@ -43,10 +43,11 @@ export class Solo {
     this.beginTurn();
   }
 
-  play(track: Track): string | null {
+  /** `at` is when the pick reached the server, so a slow song lookup never costs the player points. */
+  play(track: Track, at = Date.now()): string | null {
     if (this.status !== 'playing') return 'That run is over.';
     if (this.chain.played(track)) return 'That song is already in your chain. Pick another.';
-    const result = this.chain.connect(track, (Date.now() - this.turnStart) / 1000);
+    const result = this.chain.connect(track, secondsInto(this.turnStart, at));
     if (!result.ok) {
       this.miss(result.reason, track);
       return null;

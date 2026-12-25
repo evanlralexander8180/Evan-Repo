@@ -1,3 +1,4 @@
+import { insideParens, plainSpelling, wordKey } from './spelling';
 import type { BlockedLink, Breakdown, FeedEntry, Link, SampleInfo, SampleKind, Track } from './types';
 
 export const RULES = {
@@ -14,6 +15,7 @@ export const RULES = {
   speedBonusSeconds: 10,
   /** links that complete a solo run */
   soloLinks: 10,
+  /** added on top of the seconds left on the clock */
   points: { artist: 1, title: 2, speed: 1 },
   sampleBonus: { artist: 3, shared: 4, direct: 5 } as Record<SampleKind, number>,
 };
@@ -127,22 +129,23 @@ const STOPWORDS = new Set(
   ).split(' '),
 );
 
-function stem(w: string): string {
-  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
-  return w;
+const isFiller = (w: string): boolean => STOPWORDS.has(w) || STOPWORDS.has(plainSpelling(w));
+
+/** Every word in a title that counts for a title link: the form it's matched in, and the way the title writes it. */
+export function wordsIn(title: string): Map<string, string> {
+  const whole = `${cleanTitle(title)} ${insideParens(title, norm, isFiller)}`.replace(/in['’](?=\s|$)/gi, 'ing');
+  const out = new Map<string, string>();
+  for (const w of norm(whole).split(' ')) {
+    if (!w || isFiller(w)) continue;
+    if (w.length === 1 && !/\d/.test(w)) continue;
+    const key = wordKey(w);
+    if (!out.has(key)) out.set(key, w);
+  }
+  return out;
 }
 
-/** The words in a title that count for a title link. */
-export function titleWords(title: string): string[] {
-  const cleaned = cleanTitle(title).replace(/in['’](?=\s|$)/gi, 'ing');
-  const out = new Set<string>();
-  for (const w of norm(cleaned).split(' ')) {
-    if (!w || STOPWORDS.has(w)) continue;
-    if (w.length === 1 && !/\d/.test(w)) continue;
-    out.add(stem(w));
-  }
-  return [...out];
-}
+/** The words in a title that count for a title link, in the form they're matched in. */
+export const titleWords = (title: string): string[] => [...wordsIn(title).keys()];
 
 /** Identity used for the no-repeats rule: different releases of one song are the same song. */
 export function songKey(t: Pick<Track, 'artist' | 'title'>): string {
@@ -282,6 +285,8 @@ export interface Evaluation {
   /** member and group pairs, in alphabetical order so both directions are the same link */
   groups: string[];
   words: string[];
+  /** how the new song's title writes each of those words */
+  say: Map<string, string>;
   sample: SampleLink | null;
   /** links that existed but are off limits right now */
   blocked: string | null;
@@ -298,13 +303,14 @@ export const LINK_NAME: Record<Link['kind'], string> = {
 export function evaluate(prev: Track, next: Track, closed: BlockedLink[], graphs: Graphs): Evaluation {
   const pa = trackArtists(prev);
   const na = trackArtists(next);
-  const pw = titleWords(prev.title);
+  const pw = wordsIn(prev.title);
+  const nw = wordsIn(next.title);
   const blocked = new Set<string>();
   const open = (kind: Link['kind'], value: string) => {
     const hit = closed.find((l) => l.kind === kind && l.value === value);
     if (hit) {
       const wait = hit.turnsLeft === null ? '' : ` for ${hit.turnsLeft} more turn${hit.turnsLeft === 1 ? '' : 's'}`;
-      blocked.add(`${LINK_NAME[kind]} "${value}"${wait}`);
+      blocked.add(`${LINK_NAME[kind]} "${hit.say ?? value}"${wait}`);
     }
     return !hit;
   };
@@ -317,7 +323,8 @@ export function evaluate(prev: Track, next: Track, closed: BlockedLink[], graphs
   return {
     artists: na.filter((a) => pa.includes(a) && open('artist', a)),
     groups: [...pairs].filter((p) => open('group', p)),
-    words: titleWords(next.title).filter((w) => pw.includes(w) && open('title', w)),
+    words: [...nw.keys()].filter((w) => pw.has(w) && open('title', w)),
+    say: nw,
     sample: graphs.samples.links(prev, next).find((l) => open('sample', l.value)) ?? null,
     blocked: blocked.size ? [...blocked].join(', ') : null,
   };
@@ -329,6 +336,19 @@ export interface Score {
   links: Link[];
 }
 
+/** Whole seconds left on the clock, the same number the player sees. */
+export const secondsLeft = (elapsedSeconds: number): number =>
+  Math.min(RULES.turnSeconds, Math.max(0, Math.ceil(RULES.turnSeconds - elapsedSeconds)));
+
+/** Seconds since the turn began. A pick sent before it began was meant for the last turn, so it's timed from when it's judged. */
+export const secondsInto = (turnStart: number, at: number): number => ((at < turnStart ? Date.now() : at) - turnStart) / 1000;
+
+/** Every song a player puts down earns the seconds they had left, free picks included. */
+export const timePoints = (elapsedSeconds: number): Breakdown[] => {
+  const pts = secondsLeft(elapsedSeconds);
+  return pts > 0 ? [{ label: 'Time left', pts, time: true }] : [];
+};
+
 /** Returns null when there is no valid connection at all. */
 export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
   const breakdown: Breakdown[] = [];
@@ -337,7 +357,11 @@ export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
     links.push(link);
     breakdown.push({ label, pts, link, ...(sample && { sample }) });
   };
-  if (ev.words.length) add({ kind: 'title', value: ev.words[0] }, `Title word "${ev.words[0]}"`, RULES.points.title);
+  if (ev.words.length) {
+    const value = ev.words[0];
+    const say = ev.say.get(value) ?? value;
+    add({ kind: 'title', value, ...(say !== value && { say }) }, `Title word "${say}"`, RULES.points.title);
+  }
   // A group link is a kind of artist link, so a pick scores one or the other, never both.
   if (ev.artists.length) add({ kind: 'artist', value: ev.artists[0] }, `Same artist: ${ev.artists[0]}`, RULES.points.artist);
   else if (ev.groups.length) add({ kind: 'group', value: ev.groups[0] }, `Group member: ${ev.groups[0]}`, RULES.points.artist);
@@ -347,6 +371,7 @@ export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
   }
   if (!breakdown.length) return null;
   if (elapsedSeconds <= RULES.speedBonusSeconds) breakdown.push({ label: 'Quick draw', pts: RULES.points.speed });
+  breakdown.push(...timePoints(elapsedSeconds));
   return { points: breakdown.reduce((n, b) => n + b.pts, 0), breakdown, links };
 }
 

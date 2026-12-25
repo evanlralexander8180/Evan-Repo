@@ -117,6 +117,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             <tbody>
               <tr><td>Same artist, or a member of the group</td><td>+{RULES.points.artist}</td></tr>
               <tr><td>Shared word in the title</td><td>+{RULES.points.title}</td></tr>
+              <tr><td>Every second left when you play a song</td><td>+1</td></tr>
               <tr><td>Answer inside {RULES.speedBonusSeconds} seconds</td><td>+{RULES.points.speed}</td></tr>
               <tr className="bonus"><td>Bonus: by an artist the last song sampled</td><td>+{RULES.sampleBonus.artist}</td></tr>
               <tr className="bonus"><td>Bonus: both songs sample the same record</td><td>+{RULES.sampleBonus.shared}</td></tr>

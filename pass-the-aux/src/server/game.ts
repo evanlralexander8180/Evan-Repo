@@ -1,4 +1,4 @@
-import { RULES, elo, withSamples } from '../shared/rules';
+import { RULES, elo, secondsInto, timePoints, withSamples } from '../shared/rules';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, LobbyRoom, RoomStatus, RoomView, SideView, Track } from '../shared/types';
 import { Chain } from './chain';
@@ -182,18 +182,21 @@ export class Room {
     this.up = null;
   }
 
-  play(userId: number, track: Track): string | null {
+  /** `at` is when the pick reached the server, so a slow song lookup never costs the player points. */
+  play(userId: number, track: Track, at = Date.now()): string | null {
     if (this.status !== 'playing') return 'No turn is open right now.';
     if (userId !== this.up) return "It's not your turn.";
     const pi = this.turn;
     if (this.chain.played(track)) return 'That song was already played this match. Pick another.';
 
+    const elapsed = secondsInto(this.turnStart, at);
     if (this.freePlay || !this.chain.current) {
       this.chain.open(track);
-      this.accept(pi, track, 0, [{ label: 'Free pick', pts: 0 }], true);
+      const time = timePoints(elapsed);
+      this.accept(pi, track, time[0]?.pts ?? 0, [{ label: 'Free pick', pts: 0 }, ...time], true);
       return null;
     }
-    const result = this.chain.connect(track, (Date.now() - this.turnStart) / 1000);
+    const result = this.chain.connect(track, elapsed);
     if (result.ok) this.accept(pi, track, result.score.points, result.score.breakdown, false);
     else this.miss(pi, result.reason, track);
     return null;
