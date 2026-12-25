@@ -51,7 +51,8 @@ export async function searchItunes(raw: string): Promise<SearchResult> {
   if (!q) return { tracks: [], source: 'itunes' };
   let hit = cache.get(q);
   if (!hit || Date.now() - hit.at > CACHE_MS) {
-    const found = await call(`search?media=music&entity=song&limit=40&term=${encodeURIComponent(q)}`);
+    // Don't add media=music. On an iPhone, Apple answers that with a redirect into its Music app and the search fails.
+    const found = await call(`search?entity=song&limit=40&term=${encodeURIComponent(q)}`);
     // Collapse duplicate releases of the same song.
     const bySong = new Map<string, Track>();
     for (const t of found) if (!bySong.has(songKey(t))) bySong.set(songKey(t), t);

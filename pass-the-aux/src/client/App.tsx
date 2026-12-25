@@ -54,38 +54,24 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="top">
-        <a className="logo" href="#/" aria-label="Pass the Aux home">
-          <svg viewBox="0 0 44 24" aria-hidden="true">
-            <path d="M2 12h9" /><rect x="11" y="7" width="9" height="10" rx="2" /><path d="M20 12h5M25 9v6M28 9v6M31 12c6 0 4-9 11-9" />
-          </svg>
-          <span>Pass the Aux</span>
-        </a>
-        <nav>
-          <a href="#/" className={route.name === 'lobby' ? 'on' : ''}>Battles</a>
-          <a href="#/solo" className={route.name === 'solo' ? 'on' : ''}>Solo</a>
-          <a href="#/ranks" className={route.name === 'ranks' ? 'on' : ''}>Ranks</a>
-        </nav>
-        <div className="who">
+      {/* Every other page puts its own bar inside the light. */}
+      {route.name === 'lobby' && (
+        <header className="top">
+          <a className="logo" href="#/">Pass the Aux</a>
           {user ? (
-            <>
-              <span className="me" data-testid="me">
-                <b>{user.username}</b> <i>{user.rating}</i>
-              </span>
-              <button className="ghost" onClick={logout}>Log out</button>
-            </>
+            <a className="me" href="#/ranks" data-testid="me"><b>{user.username}</b> {user.rating}</a>
           ) : (
-            ready && <button className="primary small" onClick={() => setAuthOpen(true)}>Log in</button>
+            ready && <button className="ghost" onClick={() => setAuthOpen(true)}>Log in</button>
           )}
-        </div>
-      </header>
+        </header>
+      )}
 
       <main>
         {route.name === 'lobby' && <Lobby user={user} needLogin={() => setAuthOpen(true)} />}
         {route.name === 'solo' && ready && (
           <SoloPage key={user?.id ?? 0} user={user} needLogin={() => setAuthOpen(true)} />
         )}
-        {route.name === 'ranks' && <Ranks me={user} />}
+        {route.name === 'ranks' && <Ranks me={user} logout={logout} />}
         {route.name === 'room' && ready && (
           <Battle key={route.code} code={route.code} user={user} needLogin={() => setAuthOpen(true)} onResult={loadMe} />
         )}

@@ -61,6 +61,13 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 
 After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers.
 
+### The glow
+
+- The light moves with the song. Each clip is scanned once for its low end (kick and bass), and the glow follows that at the playback position. Pause the song and the light settles.
+- Each song's color comes from its album cover. If two songs in a row would look alike, the second is pushed to a clearly different color. Color never means whose turn it is; the pill at the top says that.
+- Clips are 30 seconds and turns are 60, so clips loop. In the last 10 seconds the light speeds up.
+- Songs without a clip still get a color, but no pulse. The phone's Reduce Motion setting turns the movement off.
+
 All numbers live in `RULES` in `src/shared/rules.ts`.
 
 ## Layout
@@ -77,6 +84,10 @@ src/server/db.ts      accounts, sessions, match results
 src/server/store.ts   the SQL connection: Postgres or SQLite
 src/shared/itunes.ts  iTunes search, used by browser and server
 src/client/           React app: lobby, battle, solo, ranks, recap picture
+src/client/Stage.tsx  the glow, the turn clock, the songs on the curve
+src/client/player.ts  plays the clip and reports how hard it's hitting
+src/client/beat.ts    finds the beat in a clip (pure, tested)
+src/client/color.ts   cover colors and palettes (pure, tested)
 data/samples.tsv      23,000 documented samples (generated, don't edit)
 data/groups.tsv       who has been in which group (generated, don't edit)
 data/groups-extra.tsv members the build leaves out (edit this one)

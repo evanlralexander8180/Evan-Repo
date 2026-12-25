@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RULES } from '../shared/rules';
 import type { BlockedLink, FeedEntry, Link, Track } from '../shared/types';
 import { search } from './music';
@@ -25,32 +25,30 @@ export function Strikes({ n }: { n: number }) {
   );
 }
 
-const BLOCK_GROUPS: { title: string; kinds: Link['kind'][] }[] = [
-  { title: 'Words', kinds: ['title'] },
-  { title: 'Artists', kinds: ['artist', 'group'] },
-  { title: 'Samples', kinds: ['sample'] },
-];
+/** Words first, then artists, then samples. */
+const BLOCK_GROUPS: { kinds: Link['kind'][] }[] = [{ kinds: ['title'] }, { kinds: ['artist', 'group'] }, { kinds: ['sample'] }];
 
 /** Links that can't score right now, with how many turns until they come back. */
 export function Blocked({ links }: { links: BlockedLink[] }) {
   if (!links.length) return null;
   return (
-    <div className="blocked" data-testid="blocked">
-      <b>Off limits</b>
-      {BLOCK_GROUPS.map(({ title, kinds }) => {
-        const values = links.filter((l) => kinds.includes(l.kind));
-        return values.length ? (
-          <span key={title}>
-            {title}: {values.map((l) => (
-              <span className="link-off" key={l.kind + l.value}>
-                <s>{l.value}</s> {l.turnsLeft === null ? '' : `${l.turnsLeft} turn${l.turnsLeft === 1 ? '' : 's'}`}
-              </span>
-            ))}
+    <div className="line blocked" data-testid="blocked">
+      <span>Off limits</span>
+      <span>
+        {BLOCK_GROUPS.flatMap(({ kinds }) => links.filter((l) => kinds.includes(l.kind))).map((l) => (
+          <span className="link-off" key={l.kind + l.value}>
+            {l.kind === 'title' ? `“${l.value}”` : <b>{l.value}</b>}
+            {l.turnsLeft === null ? '' : ` for ${l.turnsLeft} turn${l.turnsLeft === 1 ? '' : 's'}`}
           </span>
-        ) : null;
-      })}
+        ))}
+      </span>
     </div>
   );
+}
+
+/** One plain row: what it is on the left, the answer on the right. */
+export function Line({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return <div className="line"><span>{label}</span><span>{children}</span></div>;
 }
 
 function Art({ track, size }: { track: Track; size: number }) {
@@ -61,54 +59,26 @@ function Art({ track, size }: { track: Track; size: number }) {
   );
 }
 
-export function NowPlaying({ track, by, chip }: { track: Track; by: number; chip?: string }) {
-  const audio = useRef<HTMLAudioElement>(null);
-  const [muted, setMuted] = useState(false);
-  const [blocked, setBlocked] = useState(false);
-
-  useEffect(() => {
-    const el = audio.current;
-    if (!el || !track.preview) return;
-    el.src = track.preview;
-    el.play().then(() => setBlocked(false), () => setBlocked(true));
-    return () => el.pause();
-  }, [track.id, track.preview]);
-
-  return (
-    <div className={`now p${by}`}>
-      <Art track={track} size={96} />
-      <div className="nowtext">
-        <small>On the aux</small>
-        <div className="title" data-testid="current-title">{track.title}</div>
-        <div className="artist">{track.artist}</div>
-        {chip && <div className="chip">{chip}</div>}
-      </div>
-      <audio ref={audio} muted={muted} />
-      {track.preview ? (
-        <button
-          className="ghost"
-          onClick={() => {
-            if (blocked) audio.current?.play().then(() => setBlocked(false), () => {});
-            else setMuted(!muted);
-          }}
-        >
-          {blocked ? 'Tap for sound' : muted ? 'Unmute' : 'Mute'}
-        </button>
-      ) : (
-        <span className="chip dim">No audio clip</span>
-      )}
-    </div>
-  );
-}
-
 /** Search for a song and play it. `event` is where the pick is sent. */
-export function Picker({ heading, event }: { heading: string; event: 'game:play' | 'solo:play' }) {
+export function Picker({ heading, event, open, setOpen }: {
+  heading: string;
+  event: 'game:play' | 'solo:play';
+  /** on a phone, searching shrinks the light to make room for the keyboard */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Track[]>([]);
   const [source, setSource] = useState<'itunes' | 'demo'>('itunes');
   const [searching, setSearching] = useState(false);
   const [pick, setPick] = useState<Track | null>(null);
   const [sent, setSent] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+
+  // Ready to type with a mouse and keyboard. On a phone, wait for a tap so the keyboard doesn't jump up.
+  useEffect(() => {
+    if (matchMedia('(pointer: fine)').matches) box.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (q.trim().length < 2) {
@@ -151,18 +121,35 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
   }
 
   return (
-    <div className="panel picker">
-      <h2>{heading}</h2>
+    <div className="picker">
+      <p className="heading">{heading}</p>
+      <div className="searchbar">
       <input
-        autoFocus
+        ref={box}
         data-testid="search"
-        placeholder="Search a song or artist"
+        aria-label="Search a song or artist"
+        placeholder="Find a song"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
         value={q}
+        onFocus={() => {
+          setOpen(true);
+          if (matchMedia('(max-width: 860px)').matches) scrollTo(0, 0);
+        }}
         onChange={(e) => {
           setQ(e.target.value);
           setPick(null);
         }}
       />
+      {open && (q || matchMedia('(pointer: coarse)').matches) ? (
+        <button className="icon" aria-label="Close search" onClick={() => { setQ(''); setPick(null); setOpen(false); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      ) : (
+        <svg className="lens" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      )}
+      </div>
       {source === 'demo' && results.length > 0 && <p className="hint">Demo catalog. Live search is offline.</p>}
       {searching && <p className="hint">Searching…</p>}
       {/* Until the new results land, the old ones are dimmed so nobody taps the wrong song. */}
@@ -173,7 +160,7 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
                 setPick(t);
                 socket.emit('game:pick', t.id);
               }} data-testid="result">
-              <Art track={t} size={40} />
+              <Art track={t} size={42} />
               <span>
                 <b>{t.title}</b>
                 <i>{t.artist}</i>
@@ -187,11 +174,9 @@ export function Picker({ heading, event }: { heading: string; event: 'game:play'
           {source === 'demo' ? 'Song search is busy. Give it a second, then type again.' : 'No songs found.'}
         </p>
       )}
-      <div className="send">
-        <button className="primary" data-testid="play" disabled={!pick || sent} onClick={send}>
-          {pick ? `Play "${pick.title}"` : 'Pick a song'}
-        </button>
-      </div>
+      {pick && (
+        <button className="primary wide" data-testid="play" disabled={sent} onClick={send}>Play {pick.title}</button>
+      )}
     </div>
   );
 }

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { RULES } from '../shared/rules';
 import type { DailyBoard, FeedEntry, SoloView, User } from '../shared/types';
 import { api, socket } from './net';
-import { Blocked, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
+import { Blocked, Feed, Line, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
+import { clock, Sleeves, songs, Stage, Title } from './Stage';
 import { symbols, type Recap } from './share';
 
 function dateLabel(day: string): string {
@@ -57,40 +58,45 @@ export function SoloPage({ user, needLogin }: { user: User | null; needLogin: ()
   const mine = board?.mine;
   return (
     <div className="solo">
-      {run ? (
-        <section className="panel center result" data-testid="solo-result">
-          <h2>{run.links >= RULES.soloLinks ? 'Full chain.' : 'Chain broken.'}</h2>
-          <p className="final">
-            <b className="p0">{run.score}</b> points, {run.links} of {RULES.soloLinks} links
-          </p>
-          <div className="recap-actions">
+      <Stage size="page" track={run?.current} silent chain={run ? songs(run.feed) : undefined} curve={run ? undefined : <Sleeves />}>
+        <div className="bar"><a className="link" href="#/">Home</a><span>{run ? 'Final' : 'Solo'}</span></div>
+        <div className="middle">
+          {run ? (
+            <>
+              <Title text={run.links >= RULES.soloLinks ? 'Full chain.' : 'Chain broken.'} />
+              <p className="final">{run.score} points, {run.links} of {RULES.soloLinks} links</p>
+            </>
+          ) : (
+            <Title text="The daily chain." />
+          )}
+        </div>
+      </Stage>
+      <div className="under">
+        {run ? (
+          <section className="center" data-testid="solo-result">
+            <button className="primary wide" onClick={() => start('practice')}>Practice run</button>
             <RecapButton recap={soloRecap(user?.username ?? '', run.day, run)} />
-            <button className="primary" onClick={() => start('practice')}>Practice run</button>
-          </div>
-        </section>
-      ) : (
-        <section className="hero">
-          <h1>The daily chain.</h1>
-          <p>
-            Everybody gets the same song. Build off it {RULES.soloLinks} links deep, {RULES.turnSeconds} seconds a link.{' '}
-            Miss and you get a strike and a new song. {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
-          </p>
-          <div className="hero-actions">
+          </section>
+        ) : (
+          <section className="center">
             {mine ? (
               <>
-                <span className="done">
-                  Today: <b>{mine.score}</b> points, {mine.links} links
-                </span>
+                <p className="done">Today: <b>{mine.score}</b> points, {mine.links} links</p>
+                <button className="primary wide" data-testid="practice" onClick={() => start('practice')}>Practice run</button>
                 <RecapButton recap={soloRecap(mine.username, board.day, mine)} />
               </>
             ) : (
-              <button className="primary" data-testid="daily" onClick={() => start('daily')}>Run today's chain</button>
+              <>
+                <button className="primary wide" data-testid="daily" onClick={() => start('daily')}>Run today's chain</button>
+                <button className="grey wide" data-testid="practice" onClick={() => start('practice')}>Practice run</button>
+              </>
             )}
-            <button className="ghost" data-testid="practice" onClick={() => start('practice')}>Practice run</button>
-          </div>
-        </section>
-      )}
-
+            <p className="hint">
+              Everybody gets the same song. Build off it {RULES.soloLinks} links deep, {RULES.turnSeconds} seconds a link.{' '}
+              Miss and you get a strike and a new song. {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
+            </p>
+          </section>
+        )}
       <section className="ranks">
         <h2>Today's board</h2>
         {board?.players.length === 0 && <p className="empty">Nobody has run it yet. Set the mark.</p>}
@@ -109,33 +115,47 @@ export function SoloPage({ user, needLogin }: { user: User | null; needLogin: ()
           </table>
         )}
       </section>
-      {run && <Feed feed={run.feed} names={[user?.username ?? 'you']} />}
+        {run && <Feed feed={run.feed} names={[user?.username ?? 'you']} />}
+      </div>
     </div>
   );
 }
 
 function Run({ run, offset }: { run: SoloView; offset: number }) {
   const left = useSecondsLeft(run.deadline, offset);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => setSearching(false), [run.feed.length]);
   return (
-    <div className="solo">
-      <div className="roombar">
-        <span>{run.day ? `Daily chain, ${dateLabel(run.day)}` : 'Practice run'}</span>
-        <span>The clock keeps running if you leave</span>
-      </div>
-      <div className="solobar">
-        <div>
-          <span className="score p0" data-testid="solo-score">{run.score}</span>
-          <Strikes n={run.strikes} />
+    <div className={`solo ${searching ? 'searching' : ''}`}>
+      <Stage size="play" track={run.current} chain={songs(run.feed)} left={left}>
+        <div className="bar">
+          <a className="link" href="#/">Home</a>
+          <span>{run.day ? `Daily, ${dateLabel(run.day)}` : 'Practice run'}</span>
+          <span className="clock" data-testid="clock">{clock(left)}</span>
         </div>
-        <div className={`clock still ${left <= 10 ? 'hot' : ''}`}>{left}</div>
-        <div className="linkcount">
-          <b data-testid="solo-links">{run.links}</b> of {RULES.soloLinks} links
+        <div className="middle">
+          <Title text={run.current.title} id="current-title" />
+          <p className="artist">{run.current.artist}</p>
+          {!run.current.preview && <p className="note">No audio clip for this one</p>}
         </div>
+      </Stage>
+      <div className="under">
+        <Picker
+          key={run.feed.length}
+          heading={run.feed.at(-2)?.kind === 'miss' ? 'Strike. New song, connect it.' : 'Connect it.'}
+          event="solo:play"
+          open={searching}
+          setOpen={setSearching}
+        />
+        <div className="lines">
+          <Line label="Score"><b className="score" data-testid="solo-score">{run.score}</b></Line>
+          <Line label="Links"><b data-testid="solo-links">{run.links}</b> of {RULES.soloLinks}</Line>
+          <Line label="Strikes"><Strikes n={run.strikes} /></Line>
+          <Blocked links={run.blocked} />
+        </div>
+        <Feed feed={run.feed} names={['you']} />
+        <p className="hint">The clock keeps running if you leave.</p>
       </div>
-      <NowPlaying track={run.current} by={0} />
-      <Picker key={run.feed.length} heading={run.feed.at(-2)?.kind === 'miss' ? 'Strike. New song, connect it.' : 'Connect it.'} event="solo:play" />
-      <Blocked links={run.blocked} />
-      <Feed feed={run.feed} names={['you']} />
     </div>
   );
 }

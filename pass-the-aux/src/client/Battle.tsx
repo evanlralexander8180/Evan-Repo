@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { RULES } from '../shared/rules';
 import type { ChatMessage, RoomView, User } from '../shared/types';
 import { socket } from './net';
-import { Blocked, Feed, NowPlaying, Picker, Strikes, useSecondsLeft } from './pieces';
+import { Blocked, Feed, Line, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
+import { clock, songs, Stage, Title } from './Stage';
 import type { Recap } from './share';
 
 const REACTIONS = ['🔥', '😂', '💀', '👏', '🗑️'];
@@ -21,6 +22,8 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [floats, setFloats] = useState<{ id: number; emoji: string; x: number }[]>([]);
   const [gone, setGone] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const left = useSecondsLeft(room?.status === 'playing' ? room.deadline : null, offset);
 
   useEffect(() => {
     const join = () => socket.emit('room:join', code);
@@ -52,24 +55,28 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   }, [code, user?.id]);
 
   const finished = room?.status === 'finished';
+  const plays = room?.feed.length ?? 0;
+  useEffect(() => setSearching(false), [plays, finished]);
   useEffect(() => {
-    if (finished) onResult();
+    if (!finished) return;
+    onResult();
+    scrollTo(0, 0);
   }, [finished, onResult]);
 
   if (gone) {
     return (
-      <div className="center">
-        <h1>This room closed.</h1>
+      <Stage size="page">
+        <Title text="This room closed." />
         <a className="primary btn" href="#/">Back to battles</a>
-      </div>
+      </Stage>
     );
   }
   if (!room) {
     return (
-      <div className="center">
-        <p className="empty">Finding room {code}…</p>
+      <Stage size="page">
+        <p>Finding room {code}…</p>
         <a className="link" href="#/">Back to battles</a>
-      </div>
+      </Stage>
     );
   }
 
@@ -77,7 +84,10 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   const live = room.status === 'playing';
   const myTurn = live && !!user && room.up === user.id;
   const upName = room.sides.flatMap((s) => s.players).find((p) => p.id === room.up)?.name ?? '';
-  const lastBy = room.feed.filter((f) => f.kind === 'play').at(-1)?.by ?? 0;
+  const chain = songs(room.feed);
+  const mine = me >= 0 && me === room.turn;
+  // The light's color belongs to the song, so this pill is what says whose turn it is.
+  const whose = myTurn ? 'Your turn' : mine ? `${upName} is up` : `${upName}’s turn`;
 
   function leave() {
     const last = room!.sides[me]?.players.filter((p) => p.connected).length === 1;
@@ -88,49 +98,64 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   }
 
   return (
-    <div className="battle">
+    <div className={`battle ${searching && myTurn ? 'searching' : ''}`}>
       <div className="stagecol">
-        <div className="roombar">
-          <button className="link" onClick={leave}>← Leave</button>
-          <span>
-            Room <b data-testid="code">{room.code}</b> · {room.spectators} watching
-          </span>
-        </div>
-
-        <Scoreboard room={room} user={user} offset={offset} />
-
-        {room.status === 'waiting' && room.teams && <PickTeams room={room} me={me} user={user} needLogin={needLogin} />}
-        {room.status === 'waiting' && !room.teams && <Waiting room={room} me={me} user={user} needLogin={needLogin} />}
-        {live && room.current && (
-          <NowPlaying track={room.current} by={lastBy} chip={room.freePlay ? 'Free aux: any song goes' : undefined} />
-        )}
-        {live && !room.current && (
-          <div className="now empty-now">
-            <p>{upName} opens with any song.</p>
+        <Stage
+          track={room.status === 'waiting' ? null : (room.current ?? chain.at(-1))}
+          silent={!live}
+          size={live ? 'play' : 'page'}
+          chain={room.status === 'waiting' ? undefined : chain}
+          left={live ? left : null}
+        >
+          <div className="bar">
+            <button className="link" onClick={leave} aria-label="Leave">Leave</button>
+            {live && <span className={`whose ${myTurn ? 'me' : mine ? 'ours' : ''}`} data-testid="whose">{whose}</span>}
+            <span className="clock" data-testid="clock">{live ? clock(left) : ''}</span>
           </div>
-        )}
-        {myTurn && (
-          <Picker
-            key={room.feed.length}
-            heading={room.freePlay ? 'You have the aux. Play anything.' : 'Your move. Connect it.'}
-            event="game:play"
-          />
-        )}
-        {live && !myTurn && (
-          <p className="status">
-            {me < 0
-              ? `${upName} has the aux.`
-              : me === room.turn
-                ? `${upName} is up for your team. Drop ideas in team chat.`
-                : room.teams
-                  ? `${upName} is up for the other team. Get your next pick ready.`
-                  : 'Their move. Get your next pick ready.'}
-          </p>
-        )}
-        {finished && <Result room={room} me={me} user={user} />}
+          <div className="middle">
+            {room.status === 'waiting' && <WaitingTitle room={room} me={me} />}
+            {live && room.current && (
+              <>
+                <Title text={room.current.title} id="current-title" />
+                <p className="artist">{room.current.artist}</p>
+                {room.freePlay && <p className="note">Free aux: any song goes</p>}
+                {!room.current.preview && <p className="note">No audio clip for this one</p>}
+              </>
+            )}
+            {live && !room.current && <Title text={myTurn ? 'Open with any song.' : `${upName} opens with any song.`} />}
+            {finished && <ResultTitle room={room} me={me} />}
+          </div>
+        </Stage>
 
-        {live && <Blocked links={room.blocked} />}
-        <Feed feed={room.feed} names={room.sides.map((s) => s.name)} />
+        <div className="under">
+          {room.status === 'waiting' && room.teams && <PickTeams room={room} me={me} user={user} needLogin={needLogin} />}
+          {room.status === 'waiting' && !room.teams && <Waiting room={room} me={me} user={user} needLogin={needLogin} />}
+          {myTurn && (
+            <Picker
+              key={room.feed.length}
+              heading={room.freePlay ? 'You have the aux. Play anything.' : 'Your move. Connect it.'}
+              event="game:play"
+              open={searching}
+              setOpen={setSearching}
+            />
+          )}
+          {live && !myTurn && (
+            <p className="status">
+              {me < 0
+                ? `${upName} has the aux.`
+                : mine
+                  ? 'Drop ideas in team chat.'
+                  : 'Get your next pick ready.'}
+            </p>
+          )}
+          {finished && <Result room={room} me={me} user={user} />}
+          <div className="lines">
+            {room.status !== 'waiting' && <Scores room={room} me={me} user={user} />}
+            {live && <Blocked links={room.blocked} />}
+            <Line label="Room"><b data-testid="code">{room.code}</b>, {room.spectators} watching</Line>
+          </div>
+          <Feed feed={room.feed} names={room.sides.map((s) => s.name)} />
+        </div>
       </div>
 
       <aside className="crowd">
@@ -157,49 +182,67 @@ function sideOf(room: RoomView, user: User | null): number {
   return user ? room.sides.findIndex((s) => s.players.some((p) => p.id === user.id)) : -1;
 }
 
-function Scoreboard({ room, user, offset }: { room: RoomView; user: User | null; offset: number }) {
-  const left = useSecondsLeft(room.status === 'playing' ? room.deadline : null, offset);
+function Scores({ room, me, user }: { room: RoomView; me: number; user: User | null }) {
+  const order = me === 1 ? [1, 0] : [0, 1]; // you first
   return (
-    <div className="scoreboard">
-      {room.sides.map((s, i) => {
+    <>
+      {order.map((i) => {
+        const s = room.sides[i];
         const active = room.status === 'playing' && room.turn === i;
         const solo = room.teams ? undefined : s.players[0];
         return (
-          <div key={i} className={`side p${i} ${active ? 'active' : ''}`} data-testid={`side-${i}`}>
-            {s.name ? (
-              <>
-                <div className="name">
-                  {s.name}
-                  {solo && solo.id === user?.id && <small> you</small>}
-                  {solo && !solo.connected && <small className="away"> away</small>}
-                </div>
-                <div className="score" data-testid={`score-${i}`}>{s.score}</div>
-                <div className="sub">
-                  <Strikes n={s.strikes} />
-                  <span>{s.turnsLeft} turns left</span>
-                </div>
-                {room.teams && room.status !== 'waiting' && (
-                  <ul className="roster">
-                    {s.players.map((p) => (
-                      <li key={p.id} className={p.id === room.up ? 'up' : ''}>
-                        {p.name}
-                        {p.id === user?.id && <small> you</small>}
-                        {!p.connected && <small className="away"> away</small>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <div className="name open">Open seat</div>
-            )}
+          <div key={i} className={`line side p${i} ${active ? 'active' : ''}`} data-testid={`side-${i}`}>
+            <span>
+              <span className="name">{solo && solo.id === user?.id ? 'You' : s.name}</span>
+              {solo && !solo.connected && <small className="away"> away</small>}
+              {room.teams && (
+                <small className="roster">
+                  {s.players.map((p, k) => (
+                    <span key={p.id} className={p.id === room.up ? 'up' : ''}>
+                      {k > 0 && ', '}
+                      {p.id === user?.id ? 'you' : p.name}
+                      {!p.connected && <i className="away"> away</i>}
+                    </span>
+                  ))}
+                </small>
+              )}
+            </span>
+            <span>
+              {room.status === 'playing' && <small>{s.turnsLeft} left</small>}
+              <Strikes n={s.strikes} />
+              <b className="score" data-testid={`score-${i}`}>{s.score}</b>
+            </span>
           </div>
         );
       })}
-      <div className={`clock ${room.status === 'playing' && left <= 10 ? 'hot' : ''}`} data-testid="clock">
-        {room.status === 'playing' ? left : 'VS'}
-      </div>
-    </div>
+    </>
+  );
+}
+
+function WaitingTitle({ room, me }: { room: RoomView; me: number }) {
+  const full = room.sides.every((s) => s.players.length > 0);
+  if (room.teams || (!full && me >= 0)) {
+    return (
+      <>
+        <p className="artist">{room.teams ? 'Pick your team' : 'Waiting for an opponent'}</p>
+        <div className="bigcode">{room.code}</div>
+        <p className="artist">Send your {room.teams ? 'people' : 'friend'} this code</p>
+      </>
+    );
+  }
+  return <Title text={!full ? 'This seat is open.' : me >= 0 ? 'Both players are in.' : 'About to start.'} />;
+}
+
+function ResultTitle({ room, me }: { room: RoomView; me: number }) {
+  const w = room.winner;
+  const us = room.teams ? 'Your team' : 'You';
+  const headline = w === -1 ? 'Dead even.' : me < 0 ? `${room.sides[w!].name} takes it.` : me === w ? `${us} took it.` : 'They got you.';
+  const [a, b] = me === 1 ? [1, 0] : [0, 1];
+  return (
+    <>
+      <Title text={headline} />
+      <p className="final">{room.sides[a].score} to {room.sides[b].score}</p>
+    </>
   );
 }
 
@@ -207,10 +250,7 @@ function PickTeams({ room, me, user, needLogin }: { room: RoomView; me: number; 
   const host = room.sides.flatMap((s) => s.players).find((p) => p.id === room.host);
   const ready = room.sides.every((s) => s.players.some((p) => p.connected));
   return (
-    <div className="panel center">
-      <h2>Pick your team</h2>
-      <p>Up to {RULES.teamMax} a side. Send your people this code:</p>
-      <div className="bigcode">{room.code}</div>
+    <div className="center">
       <div className="teams">
         {room.sides.map((s, i) => (
           <div key={i} className={`team p${i}`} data-testid={`team-${i}`}>
@@ -240,11 +280,11 @@ function PickTeams({ room, me, user, needLogin }: { room: RoomView; me: number; 
       </div>
       {user && user.id === room.host ? (
         <>
-          <button className="primary" data-testid="start" disabled={!ready} onClick={() => socket.emit('game:start')}>Start the battle</button>
+          <button className="primary wide" data-testid="start" disabled={!ready} onClick={() => socket.emit('game:start')}>Start the battle</button>
           {!ready && <p className="hint">Each team needs at least one player.</p>}
         </>
       ) : (
-        host && <p className="hint">{host.name} starts the battle when everyone is in.</p>
+        host && <p className="hint">{host.name} starts the battle when everyone is in. Up to {RULES.teamMax} a side.</p>
       )}
     </div>
   );
@@ -252,30 +292,9 @@ function PickTeams({ room, me, user, needLogin }: { room: RoomView; me: number; 
 
 function Waiting({ room, me, user, needLogin }: { room: RoomView; me: number; user: User | null; needLogin: () => void }) {
   const full = room.sides.every((s) => s.players.length > 0);
-  return (
-    <div className="panel center">
-      {!full && me >= 0 && (
-        <>
-          <h2>Waiting for an opponent</h2>
-          <p>Send them this code:</p>
-          <div className="bigcode">{room.code}</div>
-        </>
-      )}
-      {!full && me < 0 && !user && (
-        <>
-          <h2>This seat is open</h2>
-          <button className="primary" onClick={needLogin}>Log in to take it</button>
-        </>
-      )}
-      {full && me >= 0 && (
-        <>
-          <h2>Both players are in</h2>
-          <button className="primary" data-testid="start" onClick={() => socket.emit('game:start')}>Start the battle</button>
-        </>
-      )}
-      {full && me < 0 && <h2>About to start</h2>}
-    </div>
-  );
+  if (!full && me < 0 && !user) return <button className="primary wide" onClick={needLogin}>Log in to take it</button>;
+  if (full && me >= 0) return <button className="primary wide" data-testid="start" onClick={() => socket.emit('game:start')}>Start the battle</button>;
+  return null;
 }
 
 function battleRecap(room: RoomView): Recap {
@@ -297,18 +316,11 @@ function battleRecap(room: RoomView): Recap {
 }
 
 function Result({ room, me, user }: { room: RoomView; me: number; user: User | null }) {
-  const w = room.winner;
-  const us = room.teams ? 'Your team' : 'You';
-  const headline = w === -1 ? 'Dead even.' : me < 0 ? `${room.sides[w!].name} takes it.` : me === w ? `${us} took it.` : 'They got you.';
   const here = room.sides.every((s) => s.players.some((p) => p.connected));
   const isHost = !!user && user.id === room.host;
   const mine = room.sides[me]?.players.find((p) => p.id === user?.id);
   return (
-    <div className="panel center result" data-testid="result-panel">
-      <h2>{headline}</h2>
-      <p className="final">
-        <b className="p0">{room.sides[0].score}</b> to <b className="p1">{room.sides[1].score}</b>
-      </p>
+    <div className="center result" data-testid="result-panel">
       {room.ratingDelta && mine && (
         <p className="hint">
           Rating {room.ratingDelta[me] >= 0 ? '+' : ''}
