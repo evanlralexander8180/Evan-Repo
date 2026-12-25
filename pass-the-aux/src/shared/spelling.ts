@@ -14,7 +14,7 @@ const SAME: Record<string, string> = {
   dawg: 'dog', dawgs: 'dog', dogg: 'dog', doggs: 'dog', doggz: 'dog', gurl: 'girl', gurls: 'girl', boi: 'boy', bois: 'boy', bwoy: 'boy',
   shawty: 'shorty', shawtys: 'shorty', lil: 'little', mo: 'more', gon: 'gonna', ol: 'old', ok: 'okay', xmas: 'christmas',
   hoe: 'ho', hoes: 'ho', hos: 'ho', babyz: 'baby', ladyz: 'lady', citiez: 'city',
-  '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten',
+  pt: 'part', '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten',
   shes: 'she', men: 'man', women: 'woman', children: 'child', feet: 'foot', teeth: 'tooth', wolves: 'wolf', wives: 'wife', knives: 'knife', thieves: 'thief',
 };
 
@@ -56,36 +56,65 @@ export function wordKey(word: string): string {
   return w;
 }
 
-/* ---------- parentheses ---------- */
+/* ---------- labels ---------- */
 
-/** What a recording is called rather than what the song is called. */
-const LABELS = new Set((
-  'remix mix rmx megamix version ver edit remaster remastered rework dub bootleg mashup mash instrumental acapella cappella vocal vocals ' +
-  'radio club extended original album single lp ep inch main long short full clean dirty explicit edited censored uncensored dance street ' +
-  'mono stereo digital acoustic demo live bonus track deluxe anniversary edition official video lyric audio cover soundtrack score title ' +
-  'interlude intro outro skit reprise freestyle nightcore bpm part parts pt pts vol volume ii iii iv taylors recorded sessions session vault vivo'
-).split(' '));
-const RECORDING = /\b(re-?mix|mix|rmx|megamix|version|ver|edit|remaster(ed)?|rework|dub|bootleg|mash-?up)$/i;
-/** "(Homecoming Live)" is a recording. "(The Way We Live)" isn't. */
-const LIVE_CUT = /(?<!\b(i|we|you|they|to|wanna|gonna|can|long|and) )\blive$/i;
-const CREDIT = /^\s*(feat|ft|featuring|prod|produced|with(?! (a|an|the|no|my|your|you|me|us|it|all|any\w*|every\w*|or|out)\b))\b/i;
-const FILM = /^\s*(theme )?from\s+["“‘']|^\s*from the (original|motion|film|movie|series|netflix|album)|motion picture|soundtrack/i;
-const CONCERT = /^\s*(recorded )?live (at|from|in|on)\b/i;
-const SPEED = /^\s*(sped up|slowed)\b/i;
-
-/**
- * The words in a title's parentheses that belong to the song's name.
- * Credits are left out because they already count as artists, and so are labels like "Remix" or "2011 Remaster".
+/*
+ * "Remix", "Radio Edit" and "Live" usually say which recording this is, and those don't count as title words.
+ * The same words do count when they're part of what the song is called: "(On the Radio)", "(Dance With Me)", "Live Forever".
  */
+
+/** Words that only ever describe a recording, unless they sit in a phrase like "(Remix to Ignition)". */
+const HARD = new Set((
+  'remix mix rmx megamix version ver edit edited remaster remastered rework dub bootleg mashup instrumental acapella cappella ' +
+  'demo bonus cover reprise freestyle nightcore bpm lp ep mono stereo explicit uncensored censored deluxe remixed vivo directo'
+).split(' '));
+/** Words that are labels alone or next to other labels, and ordinary words anywhere else. */
+const SOFT = new Set((
+  'live radio club dance street main long short full extended original clean dirty album single inch vocal vocals digital acoustic track ' +
+  'anniversary edition official video lyric audio soundtrack score title interlude intro outro skit part parts pt pts vol volume performance ' +
+  'music recorded session sessions vault taylors mash re ii iii iv one two three four'
+).split(' '));
+/** Little words that show up inside labels too, as in "(The Remix)" or "(Remix by Tricil)". Any other little word means a phrase. */
+const GLUE = new Set('a an the and by en'.split(' '));
+
+const RECORDING = /\b(re-?mix|mix|rmx|megamix|version|ver|edit|remaster(ed)?|rework|dub|bootleg|mash-?up)$/i;
+const IN_THE_MIX = /\b(in|into) (the|my|your|our) mix$/i;
+/** "(Homecoming Live)" is a recording. "(The Way We Live)" isn't. */
+const LIVE_CUT = /(?<!\b(i|we|you|they|it|us|me|to|let|wanna|gonna|gotta|can|will|must|just|still|how|where|long|and) )\blive$/i;
+const CREDIT = /^\s*(prod|produced|with(?! (a|an|the|no|my|your|you|me|us|it|all|any\w*|every\w*|or|out)\b))\b/i;
+const GUESTS = /\b(feat|ft|featuring)\b.*$/i;
+const FILM = /^\s*(theme )?from\s+["“‘']|^\s*from the (original|motion|film|movie|series|netflix|album|vault)|motion picture|soundtrack/i;
+const CONCERT = /^\s*((recorded|played) )?live( (at|from|in|on|by)\b|,)/i;
+const SPEED = /^\s*(sped up|slowed)\b/i;
+/** "Part 2" and "Vol. III" after a title. "Part of Me" and "Part-Time Lover" are left alone. */
+const PART = /(?<=\S.*)\b(parts?|pts?|vol|volume)\b\.? *(\d+|[ivx]+|one|two|three|four)\b( *(&|and|,|-) *(\d+|[ivx]+)\b)*/gi;
+
+/** The words in a title's parentheses that belong to the song's name. Featured artists are left out, since they already count as artists. */
 export function insideParens(title: string, norm: (s: string) => string, filler: (w: string) => boolean): string {
-  const parts = [...title.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/g)].map((m) => (m[1] ?? m[2]).trim());
+  const parts = [...title.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/g)].map((m) => (m[1] ?? m[2]).replace(GUESTS, '').trim());
   return parts
     .map((p) => {
       if (CREDIT.test(p) || FILM.test(p) || CONCERT.test(p) || SPEED.test(p)) return '';
-      const words = norm(p).split(' ');
-      const own = words.filter((w) => w.length > 1 && !filler(w) && !LABELS.has(w) && !/^\d+$/.test(w));
-      const recording = RECORDING.test(p) || LIVE_CUT.test(p) || own.length === 0;
-      return recording ? own.join(' ') : p;
+      if (IN_THE_MIX.test(p) || /\bmain street\b/i.test(p)) return p;
+      const words = norm(p).split(' ').filter(Boolean);
+      const label = (w: string) => HARD.has(w) || SOFT.has(w) || GLUE.has(w) || w.length === 1 || /^\d+$/.test(w);
+      if (RECORDING.test(p) || LIVE_CUT.test(p)) return words.filter((w) => !label(w) && !filler(w)).join(' ');
+      if (words.length > 1 && words.every((w) => w === words[0])) return p; // "(Dance, Dance, Dance)"
+      if (words.some((w) => filler(w) && !GLUE.has(w) && w.length > 1)) return `. ${p}`.replace(PART, ' ');
+      if (words.every(label)) return '';
+      // "(radio remix 'The Message')": next to a recording word, the softer labels are labels too.
+      if (words.some((w) => HARD.has(w))) return words.filter((w) => !label(w)).join(' ');
+      return `. ${p}`.replace(PART, ' ');
     })
+    .join(' ');
+}
+
+/** The part of a title outside parentheses, without labels stuck on the end: "Song Remix", "Song, Pt. 2", "Song Interlude", "Intro / Song". */
+export function outsideParens(title: string): string {
+  return title
+    .replace(PART, ' ')
+    .replace(/(?<=\S)\s+(remix|rmx|radio edit|instrumental|a ?cappella)\s*$/i, (m, _w, at: number) => (/\b(the|a|my|this|your|no)$/i.test(title.slice(0, at)) ? m : ''))
+    .split(/\s*[/:–—]\s*|\s+-\s+/)
+    .map((part) => part.replace(/^\s*(intro|outro|interlude|skit)\b\W*(\d+|[a-z])?\W*$/i, '').replace(/(?<!\b(for|to|of|in|into|before) (the|my|your|an|this))\s+(intro|outro|interlude|skit)\W*\d*\W*$/i, ' '))
     .join(' ');
 }

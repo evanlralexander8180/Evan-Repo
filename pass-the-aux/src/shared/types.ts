@@ -28,7 +28,7 @@ export interface Breakdown {
   label: string;
   pts: number;
   link?: Link;
-  /** seconds left on the clock, as opposed to points for the connection */
+  /** points for time left on the clock, as opposed to points for the connection */
   time?: true;
   sample?: SampleInfo;
 }

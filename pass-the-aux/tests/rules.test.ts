@@ -70,6 +70,24 @@ describe('title words', () => {
     for (const label of ['(Remix)', '(Radio Edit)', '(2011 Remastered Version)', '(Live)', '[Live at Wembley]', '(feat. Drake)', '(A Cappella)', '(From "Frozen")', "(Taylor's Version)", '(Sped Up)', '(En Vivo)', '(with Drake)'])
       expect([label, titleWords(`Crazy ${label}`)]).toEqual([label, ['crazy']]);
   });
+  it('counts a label word when it is part of what the song is called', () => {
+    for (const [title, words] of [
+      ['Turn It Up (On the Radio)', ['turn', 'up', 'radio']], ['Crazy (Dance With Me)', ['crazy', 'dance']], ['Crazy (Live for You)', ['crazy', 'live']],
+      ['Crazy (Live Forever)', ['crazy', 'live', 'forever']], ['Crazy (Everybody Dance Now)', ['crazy', 'everybody', 'dance', 'now']],
+      ['Crazy (In the Mix)', ['crazy', 'mix']], ['Crazy (Remix to Ignition)', ['crazy', 'remix', 'ignition']], ['Crazy (9 to 5)', ['crazy', 'nine', 'five']],
+      ['Crazy (Dance, Dance, Dance)', ['crazy', 'dance']], ['Part of Me', ['part']], ['Part-Time Lover', ['part', 'time', 'lover']],
+      ['Live Forever', ['live', 'forever']], ['Radio', ['radio']], ['Too Deep for the Intro', ['too', 'deep', 'intro']], ['Pt. 2', ['part', 'two']],
+    ] as const) expect([title, titleWords(title)]).toEqual([title, words]);
+  });
+  it('still drops a label that only says which recording it is', () => {
+    for (const label of [
+      '(Live in Paris)', '(Remix 2003)', '(Part I)', '(Radio Remix 2)', '(The Remix)', '(Original)', '(Radio)', '(Extended Dance Mix)', '(Part 2)', '(Pt. II)', '(Main Title)',
+      '(Bonus Track)', '(Interlude)', '[Remix feat. Drake]', '(Live, 1992)', '- Live', '- Radio Edit', 'Remix', 'Interlude', ', Pt. 2', 'Part II',
+    ]) expect([label, titleWords(`Crazy ${label}`)]).toEqual([label, ['crazy']]);
+    expect(titleWords('Intro')).toEqual([]);
+    expect(titleWords('Intro / Crazy')).toEqual(['crazy']);
+    expect(titleWords('Crazy (Drake Remix)')).toEqual(['crazy', 'drake']);
+  });
   it('treats different releases as one song', () => {
     expect(songKey(t('Michael Jackson', 'Billie Jean - 2012 Remaster'))).toBe(songKey(t('Michael Jackson', 'Billie Jean')));
   });
@@ -86,12 +104,13 @@ describe('links and scoring', () => {
   });
   it('adds the quick draw bonus', () => {
     const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), [], graphs);
-    expect(score(ev, 5)!.points).toBe(2 + 55); // artist, quick draw, 55 seconds left
+    expect(score(ev, 5)!.points).toBe(2 + 5); // artist, quick draw, 55 seconds left
   });
-  it('adds the seconds left, the way the clock shows them', () => {
+  it('adds a point for every full ten seconds left, the way the clock shows them', () => {
     const ev = evaluate(t('Drake', "God's Plan"), t('Drake', 'Passionfruit'), [], graphs);
-    expect([18.5, 59.2, 60, 63].map((s) => score(ev, s)!.points)).toEqual([1 + 42, 1 + 1, 1, 1]);
-    expect(score(ev, 18.5)!.breakdown.at(-1)).toEqual({ label: 'Time left', pts: 42, time: true });
+    expect([18.5, 30, 30.5, 40, 50, 50.1, 51, 60, 63].map((s) => score(ev, s)!.points - 1)).toEqual([4, 3, 3, 2, 1, 1, 0, 0, 0]);
+    expect(score(ev, 11)!.points).toBe(1 + 4);
+    expect(score(ev, 18.5)!.breakdown.at(-1)).toEqual({ label: 'Time left', pts: 4, time: true });
   });
   it('returns null with no connection', () => {
     expect(score(evaluate(t('Drake', 'Passionfruit'), t('Queen', "Don't Stop Me Now"), [], graphs), 60)).toBeNull();
@@ -284,9 +303,9 @@ describe('room', () => {
     expect(room.start(1)).toBeNull();
     expect(room.play(2, t('Drake', 'Passionfruit'))).toMatch(/not your turn/i);
     room.play(1, t('Drake', "God's Plan"));
-    expect(room.sides[0].score).toBe(60); // a free pick earns its time and nothing else
+    expect(room.sides[0].score).toBe(6); // a free pick earns its time and nothing else
     room.play(2, t('Future', 'Life Is Good (feat. Drake)'));
-    expect(room.sides[1].score).toBe(62); // artist, quick draw, 60 seconds left
+    expect(room.sides[1].score).toBe(8); // artist, quick draw, 60 seconds left
     expect(room.play(1, t('Drake', "God's Plan"))).toMatch(/already played/i);
     room.play(1, t('Queen', "Don't Stop Me Now"));
     expect(room.sides[0].strikes).toBe(1);
@@ -303,10 +322,10 @@ describe('room', () => {
     const sent = Date.now();
     vi.advanceTimersByTime(3_000); // the song lookup was slow
     room.play(1, t('Drake', "God's Plan"), sent);
-    expect(room.sides[0].score).toBe(50);
+    expect(room.sides[0].score).toBe(5);
     vi.advanceTimersByTime(20_000);
     room.play(2, t('Drake', 'Passionfruit'), sent); // sent before this turn began
-    expect(room.sides[1].score).toBe(41);
+    expect(room.sides[1].score).toBe(1 + 4);
     room.dispose();
     vi.useRealTimers();
   });
@@ -508,7 +527,7 @@ describe('solo', () => {
     expect(solo.view()).toMatchObject({ strikes: 1, links: 0, current: { title: 'No Scrubs' } });
     expect(solo.feed.map((f) => [f.kind, !!f.free])).toEqual([['play', true], ['miss', false], ['play', true]]);
     solo.play(t('TLC', 'Waterfalls')); // links to the new song
-    expect(solo.view()).toMatchObject({ score: 62, links: 1, strikes: 1 });
+    expect(solo.view()).toMatchObject({ score: 8, links: 1, strikes: 1 });
     expect(solo.play(t('TLC', 'No Scrubs'))).toMatch(/already in your chain/i);
     vi.advanceTimersByTime(RULES.turnSeconds * 1000 + 5); // timing out deals one too
     expect(solo.view()).toMatchObject({ strikes: 2, current: { title: 'Bohemian Rhapsody' } });

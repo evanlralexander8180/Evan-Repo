@@ -1,4 +1,4 @@
-import { insideParens, plainSpelling, wordKey } from './spelling';
+import { insideParens, outsideParens, plainSpelling, wordKey } from './spelling';
 import type { BlockedLink, Breakdown, FeedEntry, Link, SampleInfo, SampleKind, Track } from './types';
 
 export const RULES = {
@@ -12,10 +12,11 @@ export const RULES = {
   maxInARow: 2,
   /** turns it rests, counting both players */
   restTurns: 3,
+  /** one point for each full stretch of this many seconds left on the clock */
+  secondsPerPoint: 10,
   speedBonusSeconds: 10,
   /** links that complete a solo run */
   soloLinks: 10,
-  /** added on top of the seconds left on the clock */
   points: { artist: 1, title: 2, speed: 1 },
   sampleBonus: { artist: 3, shared: 4, direct: 5 } as Record<SampleKind, number>,
 };
@@ -124,8 +125,7 @@ export function cleanTitle(title: string): string {
 const STOPWORDS = new Set(
   (
     'a an and the or of to in on at for with by from is it its im i me my you your u ur we us our be am are was ' +
-    'that this these those so but if as do dont does no not oh yeah ya la na da feat ft pt part vol intro outro ' +
-    'interlude skit el de y en'
+    'that this these those so but if as do dont does no not oh yeah ya la na da feat ft el de y en'
   ).split(' '),
 );
 
@@ -133,7 +133,7 @@ const isFiller = (w: string): boolean => STOPWORDS.has(w) || STOPWORDS.has(plain
 
 /** Every word in a title that counts for a title link: the form it's matched in, and the way the title writes it. */
 export function wordsIn(title: string): Map<string, string> {
-  const whole = `${cleanTitle(title)} ${insideParens(title, norm, isFiller)}`.replace(/in['’](?=\s|$)/gi, 'ing');
+  const whole = `${outsideParens(cleanTitle(title))} ${insideParens(title, norm, isFiller)}`.replace(/in['’](?=\s|$)/gi, 'ing');
   const out = new Map<string, string>();
   for (const w of norm(whole).split(' ')) {
     if (!w || isFiller(w)) continue;
@@ -343,9 +343,9 @@ export const secondsLeft = (elapsedSeconds: number): number =>
 /** Seconds since the turn began. A pick sent before it began was meant for the last turn, so it's timed from when it's judged. */
 export const secondsInto = (turnStart: number, at: number): number => ((at < turnStart ? Date.now() : at) - turnStart) / 1000;
 
-/** Every song a player puts down earns the seconds they had left, free picks included. */
+/** Every song a player puts down earns a point for each full RULES.secondsPerPoint left on the clock, free picks included. */
 export const timePoints = (elapsedSeconds: number): Breakdown[] => {
-  const pts = secondsLeft(elapsedSeconds);
+  const pts = Math.floor(secondsLeft(elapsedSeconds) / RULES.secondsPerPoint);
   return pts > 0 ? [{ label: 'Time left', pts, time: true }] : [];
 };
 

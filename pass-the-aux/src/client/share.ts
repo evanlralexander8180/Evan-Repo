@@ -33,7 +33,7 @@ export function fit(c: CanvasRenderingContext2D, text: string, max: number): str
 
 /** "Title word "love"" becomes "Title word" when songs are hidden. */
 function linkNames(f: FeedEntry, hide: boolean): string {
-  return f.breakdown.map((b) => (b.time ? `${b.pts} sec left` : hide ? b.label.replace(/(:| ").*$/, '') : b.label)).join('  ·  ');
+  return f.breakdown.map((b) => (b.time ? `Time +${b.pts}` : hide ? b.label.replace(/(:| ").*$/, '') : b.label)).join('  ·  ');
 }
 
 /** "Samples Juicy Fruit by Mtume, +1 more" */
