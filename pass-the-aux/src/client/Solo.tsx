@@ -143,7 +143,7 @@ function Run({ run, offset }: { run: SoloView; offset: number }) {
       <div className="under">
         <Picker
           key={run.feed.length}
-          heading={run.feed.at(-2)?.kind === 'miss' ? `Strike. New song. Play the record it samples for +${RULES.sampleBonus.direct}.` : 'Connect it.'}
+          heading={run.feed.at(-2)?.kind === 'miss' ? `Strike. New song. Play its sample for +${RULES.sampleBonus.direct}.` : 'Connect it.'}
           event="solo:play"
           open={searching}
           setOpen={setSearching}
