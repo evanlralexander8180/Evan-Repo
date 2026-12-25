@@ -93,7 +93,8 @@ export function SoloPage({ user, needLogin }: { user: User | null; needLogin: ()
             )}
             <p className="hint">
               Everybody gets the same song. Build off it {RULES.soloLinks} links deep, {RULES.turnSeconds} seconds a link.{' '}
-              Miss and you get a strike and a new song. {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
+              Miss and you get a strike and a new song. Every song you're dealt samples another record. Play that record for +{RULES.sampleBonus.direct}.{' '}
+              {RULES.maxStrikes} strikes ends it. One shot a day, new song at midnight Eastern.
             </p>
           </section>
         )}
@@ -142,7 +143,7 @@ function Run({ run, offset }: { run: SoloView; offset: number }) {
       <div className="under">
         <Picker
           key={run.feed.length}
-          heading={run.feed.at(-2)?.kind === 'miss' ? 'Strike. New song, connect it.' : 'Connect it.'}
+          heading={run.feed.at(-2)?.kind === 'miss' ? `Strike. New song. Play the record it samples for +${RULES.sampleBonus.direct}.` : 'Connect it.'}
           event="solo:play"
           open={searching}
           setOpen={setSearching}

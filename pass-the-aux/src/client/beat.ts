@@ -5,9 +5,34 @@ export interface Beat {
   bass: Float32Array;
   /** everything, 0 to 1 */
   loud: Float32Array;
+  /** how bright the light glows, 0 to 1. Swells on the hits, never more than three times in a second. */
+  glow: Float32Array;
 }
 
 const FPS = 50;
+/** Seconds between glows. Lights that flash faster than three times a second can trigger seizures. */
+const GLOW_GAP = 0.34;
+
+/** Turn bass hits into swells of light: up in about 60 ms, down over about half a second. */
+function glowOf(bass: Float32Array): Float32Array {
+  const out = new Float32Array(bass.length);
+  const gap = Math.ceil(GLOW_GAP * FPS);
+  const fall = Math.exp(-1 / (FPS * 0.24));
+  let last = 0;
+  let target = 0;
+  let level = 0;
+  for (let f = 1; f < bass.length; f++) {
+    const rise = bass[f] - bass[f - 1];
+    if (rise > 0.12 && f - last >= gap) {
+      last = f;
+      target = Math.max(...bass.subarray(f, f + 4)); // the top of this hit
+    }
+    level += (target - level) * (target > level ? 0.5 : 1);
+    target *= fall;
+    out[f] = level;
+  }
+  return out;
+}
 
 function percentile(values: Float32Array, p: number): number {
   const sorted = Float32Array.from(values).sort();
@@ -59,7 +84,7 @@ export function analyze(samples: Float32Array, rate: number): Beat {
     smooth += (level - smooth) * 0.2;
     loud[f] = smooth;
   }
-  return { fps: FPS, bass, loud };
+  return { fps: FPS, bass, loud, glow: glowOf(bass) };
 }
 
 /** Turn a downloaded clip into its beat. */

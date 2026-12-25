@@ -4,6 +4,7 @@ import { loadGroups, loadSamples } from '../src/server/data';
 import { Chain } from '../src/server/chain';
 import { Room } from '../src/server/game';
 import { Solo } from '../src/server/solo';
+import { STARTERS } from '../data/starters';
 import { dealer, starterFor, today } from '../src/server/daily';
 import type { SampleRow } from '../src/shared/rules';
 import type { BlockedLink, Link, Track } from '../src/shared/types';
@@ -507,6 +508,28 @@ describe('solo', () => {
     expect(songs[0]).toBe(starterFor('2026-12-23').join());
     expect(new Set(songs).size).toBe(songs.length);
     for (const day of ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-30']) expect(songs).not.toContain(starterFor(day).join());
+  });
+
+  it('only deals songs with a documented sample, so every new song after a strike has a bonus in it', () => {
+    const samples = new SampleGraph(loadSamples());
+    const seen = new Set<string>();
+    for (const [artist, title] of STARTERS) {
+      const sources = samples.sampledIn({ artist, title });
+      expect(sources, `${artist}, ${title}`).not.toEqual([]);
+      // A sample bonus works once per run, so two dealt songs can't lean on the same record.
+      for (const s of sources) expect(seen, `${title}: ${s}`).not.toContain(s);
+      sources.forEach((s) => seen.add(s));
+      // A song listed as sampling itself would hand out the bonus for any pick by the same artist.
+      expect(samples.links({ artist, title }, { artist, title: 'zzz' }), title).toEqual([]);
+    }
+  });
+
+  it('never deals the same artist twice in a daily run', () => {
+    for (let d = 0; d < STARTERS.length; d++) {
+      const deal = dealer(new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10));
+      const artists = Array.from({ length: RULES.maxStrikes }, (_, n) => deal(n)[0]);
+      expect(new Set(artists).size, artists.join()).toBe(artists.length);
+    }
   });
 
   it('finishes at the last link', () => {

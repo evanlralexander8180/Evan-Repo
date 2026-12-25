@@ -97,8 +97,8 @@ export function onPlayer(f: () => void): () => void {
 }
 
 /** What the song is doing right now, 0 to 1. Zero whenever nothing is audible. */
-export function levels(): { bass: number; loud: number } {
-  if (!audio || !beat || !isPlaying()) return { bass: 0, loud: 0 };
+export function levels(): { bass: number; loud: number; glow: number } {
+  if (!audio || !beat || !isPlaying()) return { bass: 0, loud: 0, glow: 0 };
   const f = Math.floor(audio.currentTime * beat.fps);
-  return { bass: beat.bass[f] ?? 0, loud: beat.loud[f] ?? 0 };
+  return { bass: beat.bass[f] ?? 0, loud: beat.loud[f] ?? 0, glow: beat.glow[f] ?? 0 };
 }

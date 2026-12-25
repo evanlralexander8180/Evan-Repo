@@ -26,6 +26,8 @@ export function Stage({ track, silent, size, chain, left, curve, children }: Pro
   const orb = useRef<HTMLDivElement>(null);
   const halo = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
+  const bloom = useRef<HTMLElement>(null);
+  const flare = useRef<HTMLElement>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const [hue, setHue] = useState(track ? shown : HOME_HUE);
   const hot = left != null && left <= 10;
@@ -54,19 +56,23 @@ export function Stage({ track, silent, size, chain, left, curve, children }: Pro
   }, [track?.id, silent]);
   useEffect(() => () => void playSong(null), []);
 
-  // The pulse. It moves size far more than brightness, so a fast song never turns into a strobe.
+  // The pulse. Size follows every hit. Brightness follows `glow`, which is capped so a fast song never turns into a strobe.
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let id = 0;
     let bass = 0;
+    let glow = 0;
     const frame = () => {
       const now = levels();
       bass += (now.bass - bass) * 0.45;
+      glow += (now.glow - glow) * 0.6;
       if (orb.current) orb.current.style.transform = `scale(${1 + bass * 0.034})`;
       if (halo.current) {
         halo.current.style.transform = `scale(${1 + bass * 0.22})`;
-        halo.current.style.opacity = String(0.55 + bass * 0.25);
+        halo.current.style.opacity = String(0.55 + glow * 0.45);
       }
+      if (bloom.current) bloom.current.style.opacity = String(glow);
+      if (flare.current) flare.current.style.opacity = String(glow);
       if (band.current) band.current.style.transform = `translateY(${bass * 2.6}%) scale(${1 + now.loud * 0.04})`;
       if (ring.current) ring.current.style.transform = `scale(${1 + bass * 0.32})`;
       id = requestAnimationFrame(frame);
@@ -88,10 +94,12 @@ export function Stage({ track, silent, size, chain, left, curve, children }: Pro
       <div className="glow" aria-hidden="true">
         <div className="halo" ref={halo} />
         <div className="drop">
+          <i className="bloom" ref={bloom} />
           <div className="orb" ref={orb}>
             <i className="blob" />
             <i className="wisp" />
             <div className="lift" ref={band}><i className="band" /></div>
+            <i className="flare" ref={flare} />
           </div>
         </div>
         {left != null && <Arc left={left} />}

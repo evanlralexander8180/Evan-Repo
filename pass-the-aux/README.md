@@ -56,14 +56,15 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 
 ### Solo
 
-- **Daily chain:** everyone gets the same starting song. 10 links, 60 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. One run per account per day, new song at midnight Eastern.
+- **Daily chain:** everyone gets the same starting song. 10 links, 60 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. Every song the game deals samples another record, so there is always a bonus to find. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
 After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers.
 
 ### The glow
 
-- The light moves with the song. Each clip is scanned once for its low end (kick and bass), and the glow follows that at the playback position. Pause the song and the light settles.
+- The light moves with the song. Each clip is scanned once for its low end (kick and bass), and the glow follows that at the playback position. It grows on every hit and lights up on the beat. Pause the song and the light settles.
+- The brightness is capped at three swells a second, because faster flashing can trigger seizures. Keep that cap.
 - Each song's color comes from its album cover. If two songs in a row would look alike, the second is pushed to a clearly different color. Color never means whose turn it is; the pill at the top says that.
 - Clips are 30 seconds and turns are 60, so clips loop. In the last 10 seconds the light speeds up.
 - Songs without a clip still get a color, but no pulse. The phone's Reduce Motion setting turns the movement off.
@@ -91,7 +92,7 @@ src/client/color.ts   cover colors and palettes (pure, tested)
 data/samples.tsv      23,000 documented samples (generated, don't edit)
 data/groups.tsv       who has been in which group (generated, don't edit)
 data/groups-extra.tsv members the build leaves out (edit this one)
-data/starters.ts      starting songs for solo runs
+data/starters.ts      every song a solo run deals, each with a documented sample
 data/demo.ts          offline demo catalog
 ```
 

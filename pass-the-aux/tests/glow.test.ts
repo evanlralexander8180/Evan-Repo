@@ -32,6 +32,38 @@ describe('reading the beat', () => {
   });
 });
 
+/** Low kicks at a steady rate, twelve seconds of them. */
+const kicksPerSecond = (n: number) =>
+  Float32Array.from({ length: RATE * 12 }, (_, i) => {
+    const since = (i / RATE) % (1 / n);
+    return Math.sin(2 * Math.PI * 60 * since) * Math.exp(-since * 18) * 0.8;
+  });
+
+/** Frames where the light starts getting brighter. */
+const swells = (glow: Float32Array) => [...glow.keys()].filter((f) => f > 1 && glow[f] - glow[f - 1] > 0.02 && glow[f - 1] <= glow[f - 2]);
+
+describe('the glow on the beat', () => {
+  it('swells once per kick and dims in between', () => {
+    const { glow, fps } = analyze(kicksPerSecond(2), RATE);
+    expect(swells(glow).length).toBeGreaterThanOrEqual(22);
+    expect(swells(glow).length).toBeLessThanOrEqual(24);
+    for (let k = 4; k < 20; k++) {
+      const at = k * 0.5 * fps;
+      expect(Math.max(...glow.slice(at, at + 8))).toBeGreaterThan(0.75);
+      expect(glow[Math.floor(at + 0.46 * fps)]).toBeLessThan(0.35);
+    }
+  });
+  it('never flashes more than three times in any second, however fast the song', () => {
+    for (const rate of [3, 4, 5, 7, 10]) {
+      const { glow, fps } = analyze(kicksPerSecond(rate), RATE);
+      const at = swells(glow);
+      expect(at.length).toBeGreaterThan(8);
+      for (const f of at) expect(at.filter((x) => x >= f && x < f + fps).length).toBeLessThanOrEqual(3);
+      expect([...glow].every((v) => v >= 0 && v <= 1)).toBe(true);
+    }
+  });
+});
+
 const fill = (...px: number[][]) => px.flatMap(([r, g, b]) => [r, g, b, 255]);
 
 describe('song colors', () => {

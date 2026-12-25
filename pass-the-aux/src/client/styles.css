@@ -78,6 +78,18 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
   background: radial-gradient(circle calc(var(--d) / 2) at 50% 45%, var(--deep) 0%, var(--deep) 40%, var(--mid) 68%, var(--rim) 94%);
 }
 .orb i { position: absolute; border-radius: 50%; will-change: transform; }
+/* The glow on the beat. Both are painted once and only fade in and out, which is cheap on a phone. */
+.bloom {
+  --e: calc(var(--d) / 2); /* the edge of the ball */
+  position: absolute; inset: -220px; border-radius: 50%; opacity: 0; will-change: opacity;
+  background: radial-gradient(circle closest-side,
+    var(--rim) calc(var(--e) - 10px),
+    color-mix(in srgb, var(--rim) 62%, transparent) calc(var(--e) + 22px),
+    color-mix(in srgb, var(--halo2) 44%, transparent) calc(var(--e) + 70px),
+    color-mix(in srgb, var(--halo2) 16%, transparent) calc(var(--e) + 130px),
+    transparent calc(var(--e) + 215px));
+}
+.orb .flare { inset: 0; opacity: 0; will-change: opacity; background: radial-gradient(circle closest-side at 50% 50%, transparent 64%, var(--rim) 80%, #fff 90%, var(--rim) 98%); }
 .lift { position: absolute; inset: 0; will-change: transform; }
 .blob { left: 31%; top: 73%; width: 38%; height: 29%; background: var(--halo2); filter: blur(46px); opacity: 0.75; animation: drift 11s ease-in-out infinite alternate; }
 .wisp { left: 6.4%; top: calc(3% + var(--low)); width: 87.2%; height: 87.7%; border: calc(var(--d) * 0.085) solid var(--tint); filter: blur(30px); opacity: 0.6; animation: swayb 9s ease-in-out infinite alternate; }
