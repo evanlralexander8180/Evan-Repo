@@ -1,4 +1,4 @@
-# Render blueprint for Pass the Aux (https://render.com/docs/blueprint-spec)
+# Render blueprint for Play Cousins (https://render.com/docs/blueprint-spec)
 services:
   - type: web
     name: pass-the-aux

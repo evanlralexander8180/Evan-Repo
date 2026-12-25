@@ -9,9 +9,13 @@ let shown = HOME_HUE; // the hue on screen, so the next song can be told apart f
 export const shownHue = () => shown;
 
 interface Props {
-  /** the song on the aux. It sets the color, and plays unless `silent`. */
+  /** the song that's on. It sets the color, and plays unless `silent`. */
   track?: Track | null;
   silent?: boolean;
+  /** clips to hear before a new song starts, like the original behind a sample */
+  lead?: () => Promise<Track | null>[];
+  /** one swell of light when points land. A new id sets it off. */
+  burst?: { id: number; power: number } | null;
   /** how far down the light reaches */
   size: 'play' | 'page' | 'small';
   /** what sits along the curve, oldest first, with the current song last */
@@ -22,7 +26,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function Stage({ track, silent, size, chain, left, curve, children }: Props) {
+export function Stage({ track, silent, lead, burst, size, chain, left, curve, children }: Props) {
   const orb = useRef<HTMLDivElement>(null);
   const halo = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
@@ -51,10 +55,16 @@ export function Stage({ track, silent, size, chain, left, curve, children }: Pro
   }, [track?.id]);
 
   useEffect(() => {
-    playSong(silent ? null : (track ?? null));
+    playSong(silent ? null : (track ?? null), silent ? [] : lead?.());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.id, silent]);
   useEffect(() => () => void playSong(null), []);
+
+  const landed = useRef({ at: -Infinity, power: 0 });
+  useEffect(() => {
+    if (burst) landed.current = { at: performance.now(), power: burst.power };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [burst?.id]);
 
   // The pulse. Size follows every hit. Brightness follows `glow`, which is capped so a fast song never turns into a strobe.
   useEffect(() => {
@@ -66,6 +76,12 @@ export function Stage({ track, silent, size, chain, left, curve, children }: Pro
       const now = levels();
       bass += (now.bass - bass) * 0.45;
       glow += (now.glow - glow) * 0.6;
+      // Points landing: one swell that takes over from the beat while it lasts, so the two never add up to a strobe.
+      const since = (performance.now() - landed.current.at) / 1000;
+      if (since < 1) {
+        glow = landed.current.power * Math.min(1, since / 0.08) * Math.exp(-Math.max(0, since - 0.08) / 0.26);
+        bass = Math.max(bass, glow);
+      }
       if (orb.current) orb.current.style.transform = `scale(${1 + bass * 0.034})`;
       if (halo.current) {
         halo.current.style.transform = `scale(${1 + bass * 0.22})`;

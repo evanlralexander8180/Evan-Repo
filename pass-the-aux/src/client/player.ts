@@ -47,36 +47,97 @@ function start() {
   );
 }
 
-export async function playSong(track: Track | null) {
-  if (!audio || (track?.id ?? null) === playing) return;
+/** The page's song, which plays again after anything that cuts in. */
+let want: Track | null = null;
+/** A song cutting in: the original behind a sample, or one the player tapped. */
+export interface Guest { id: string; title: string; artist: string }
+let guest: Guest | null = null;
+
+type Clip = { data: ArrayBuffer | null; preview: string } | null;
+
+/** Download a clip. A slow or refused download falls back to letting the audio element stream it. */
+async function clip(song: Track | null, signal: AbortSignal): Promise<Clip> {
+  if (!song?.preview) return null;
+  const stop = new AbortController();
+  const quit = () => stop.abort();
+  signal.addEventListener('abort', quit);
+  const slow = setTimeout(quit, 6000);
+  try {
+    const res = await fetch(song.preview, { signal: stop.signal });
+    return { data: res.ok ? await res.arrayBuffer() : null, preview: song.preview };
+  } catch {
+    return { data: null, preview: song.preview };
+  } finally {
+    clearTimeout(slow);
+    signal.removeEventListener('abort', quit);
+  }
+}
+
+/** Put a clip on. Resolves true once it's playing. */
+async function putOn(song: Clip, signal: AbortSignal): Promise<boolean> {
+  if (!audio || !song) return false;
+  beat = null;
+  if (url) URL.revokeObjectURL(url);
+  url = song.data ? URL.createObjectURL(new Blob([song.data], { type: 'audio/mp4' })) : '';
+  audio.src = url || song.preview;
+  start();
+  if (song.data) {
+    readBeat(song.data).then((b) => !signal.aborted && (beat = b), () => {});
+  }
+  return true;
+}
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Play each guest for a few seconds, then the page's song. */
+async function run(guests: Promise<Track | null>[], seconds: number) {
+  if (!audio) return;
   load.abort();
   load = new AbortController();
   const { signal } = load;
   audio.pause();
   beat = null;
-  playing = track?.id ?? null;
-  if (url) URL.revokeObjectURL(url);
-  url = '';
-  if (!track?.preview) return changed();
-  const slow = setTimeout(() => load.signal === signal && load.abort('slow'), 6000);
-  try {
-    const res = await fetch(track.preview, { signal });
-    if (!res.ok) throw new Error(`clip ${res.status}`);
-    const data = await res.arrayBuffer();
-    if (load.signal !== signal) return;
-    url = URL.createObjectURL(new Blob([data], { type: 'audio/mp4' }));
-    audio.src = url;
-    start();
-    const found = await readBeat(data).catch(() => null);
-    if (load.signal === signal) beat = found;
-  } catch {
-    if (load.signal !== signal) return; // a newer song took over
-    audio.src = track.preview;
-    start();
-  } finally {
-    clearTimeout(slow);
+  guest = null;
+  playing = want?.id ?? null;
+  changed();
+  const main = clip(want, signal); // fetched now, so there's no gap when the guests are done
+  for (const one of guests) {
+    const song = await one.catch(() => null);
+    const sound = await clip(song, signal);
+    if (signal.aborted) return;
+    if (!song || !sound || quiet || blocked) continue;
+    playing = song.id;
+    guest = { id: song.id, title: song.title, artist: song.artist };
+    await putOn(sound, signal);
+    changed();
+    await wait(seconds * 1000);
+    if (signal.aborted) return;
   }
+  const last = await main;
+  if (signal.aborted) return;
+  audio.pause();
+  guest = null;
+  playing = want?.id ?? null;
+  await putOn(last, signal);
+  changed();
 }
+
+/** Set the page's song. `lead` holds clips to hear first, a few seconds each. */
+export async function playSong(track: Track | null, lead: Promise<Track | null>[] = []) {
+  if (!audio || (track?.id === want?.id && (track || !guest))) return;
+  want = track;
+  await run(lead, 3.4);
+}
+
+/** Play a song the player tapped, then go back to the page's song. A second tap stops it. */
+export async function peek(song: Promise<Track | null>) {
+  quiet = false;
+  await run([song], 12);
+}
+export const stopPeek = () => run([], 0);
+
+export const nowHearing = (): Guest | null => guest;
+export const isQuiet = (): boolean => quiet;
 
 export function toggleSong() {
   if (!audio) return;

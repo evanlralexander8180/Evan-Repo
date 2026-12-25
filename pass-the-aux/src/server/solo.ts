@@ -63,7 +63,9 @@ export class Solo {
   private miss(reason: string, track?: Track): void {
     this.chain.pass();
     this.strikes += 1;
-    this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: 0, track, points: 0, breakdown: [], reason });
+    // That song is off the table for good, so naming a record it samples gives nothing away.
+    const missed = this.graphs.samples.sampledIn(this.chain.current!)[0];
+    this.feed.push({ n: this.feed.length + 1, kind: 'miss', by: 0, track, points: 0, breakdown: [], reason, ...(missed && { missed }) });
     if (this.strikes >= RULES.maxStrikes) return this.finish();
     while (this.chain.played(this.next)) this.lineUp();
     this.deal(this.next, 'New song');

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="44" fill="#0b0b12"/><g transform="translate(14 14) scale(.86)"><defs>
+<linearGradient id="pc-cool" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a2bff"/><stop offset="1" stop-color="#1fd0ff"/></linearGradient>
+<linearGradient id="pc-warm" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2f7d"/><stop offset="1" stop-color="#ffb52e"/></linearGradient>
+<clipPath id="pc-both"><path d="M35.63 54.00Q35.63 38.00 49.54 45.90L130.84 92.10Q144.75 100.00 130.84 107.90L49.54 154.10Q35.63 162.00 35.63 146.00Z"/></clipPath>
+</defs>
+<path class="back" d="M35.63 54.00Q35.63 38.00 49.54 45.90L130.84 92.10Q144.75 100.00 130.84 107.90L49.54 154.10Q35.63 162.00 35.63 146.00Z" fill="url(#pc-cool)"/>
+<path class="front" d="M81.63 54.00Q81.63 38.00 95.54 45.90L176.84 92.10Q190.75 100.00 176.84 107.90L95.54 154.10Q81.63 162.00 81.63 146.00Z" fill="url(#pc-warm)"/>
+<g clip-path="url(#pc-both)" class="both"><path d="M81.63 54.00Q81.63 38.00 95.54 45.90L176.84 92.10Q190.75 100.00 176.84 107.90L95.54 154.10Q81.63 162.00 81.63 146.00Z" fill="#fff"/></g></g></svg>

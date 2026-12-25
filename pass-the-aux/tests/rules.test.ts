@@ -254,7 +254,7 @@ describe('room', () => {
     return { room, onFinish };
   }
 
-  it('runs a turn cycle with free aux, scoring, and repeats refused', () => {
+  it('runs a turn cycle with free picks, scoring, and repeats refused', () => {
     vi.useFakeTimers();
     const { room } = setup();
     expect(room.start(1)).toBeNull();

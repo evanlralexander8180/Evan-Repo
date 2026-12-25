@@ -15,9 +15,20 @@ export interface SearchResult {
 /** direct: one song samples the other. shared: both sample the same record. artist: one song is by an artist the other sampled. */
 export type SampleKind = 'direct' | 'shared' | 'artist';
 
+/** What a sample link is made of, for the scoring moment. */
+export interface SampleInfo {
+  kind: SampleKind;
+  /** direct only: which song does the sampling. An artist link leaves this out, since saying it would point at a +5. */
+  by?: 'prev' | 'next';
+  /** the record both songs sample. Only set for a shared source, which is off limits once it scores. */
+  record?: { title: string; artist: string };
+}
+
 export interface Breakdown {
   label: string;
   pts: number;
+  link?: Link;
+  sample?: SampleInfo;
 }
 
 export interface FeedEntry {
@@ -32,6 +43,8 @@ export interface FeedEntry {
   breakdown: Breakdown[];
   free?: boolean;
   reason?: string;
+  /** solo only, on a strike: a record the song just missed samples, "Title by Artist" */
+  missed?: string;
   /** songs this one samples, "Title by Artist". Only sent once the game is over, since it gives away answers. */
   samples?: string[];
 }

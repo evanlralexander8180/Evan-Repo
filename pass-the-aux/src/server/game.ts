@@ -190,7 +190,7 @@ export class Room {
 
     if (this.freePlay || !this.chain.current) {
       this.chain.open(track);
-      this.accept(pi, track, 0, [{ label: 'Free aux', pts: 0 }], true);
+      this.accept(pi, track, 0, [{ label: 'Free pick', pts: 0 }], true);
       return null;
     }
     const result = this.chain.connect(track, (Date.now() - this.turnStart) / 1000);
@@ -244,7 +244,7 @@ export class Room {
       this.finish(1 - pi);
       return;
     }
-    // A miss hands the opponent the aux with a free pick. Links that are off limits stay that way.
+    // A miss hands the opponent a free pick. Links that are off limits stay that way.
     this.freePlay = true;
     this.endTurn(pi);
   }

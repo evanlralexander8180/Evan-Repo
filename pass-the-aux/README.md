@@ -1,6 +1,8 @@
-# Pass the Aux
+# Play Cousins
 
 A live head-to-head music game. Two players, or two teams, trade songs. Every pick has to connect to the last one. Anyone can watch, chat, and react. No opponent around? Run the daily chain.
+
+The folder, the Render service and the default database file still say `pass-the-aux`, the game's first name. Leave them: Render looks for them there.
 
 ## Run it
 
@@ -43,7 +45,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - No repeating a song in a match.
 - The same artist or title word can score twice in a row, by either player. After that it is off limits to both for the next 3 turns, counting every turn (misses too), then it comes back.
 - Samples and group links work once per match.
-- Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. A sample on a remix does not count for the original.
+- Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
 
 ### Team battles
@@ -59,12 +61,30 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - **Daily chain:** everyone gets the same starting song. 10 links, 60 seconds each, 5 strikes. A miss is a strike and the game deals a new song, in the same order for everyone. Every song the game deals samples another record, so there is always a bonus to find. One run per account per day, new song at midnight Eastern.
 - **Practice:** same rules, random starting song, nothing recorded.
 
-After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers.
+- After a strike, the game says what the song you missed samples, with a tap to hear it. That song can't come back, so it gives nothing away. Battles save this for the end.
+
+### First time playing
+
+New players get a short tutorial before their first battle or solo run: two practice picks, then the clock and strikes. It always comes before they take a seat or start a run, so no clock is running. It's remembered per device, and **How to play** on the home page brings it back. Its scores are checked against the real rules in `tests/tutorial.test.ts`.
+
+### Inviting someone
+
+**Invite a friend** opens the phone's share sheet with a `/r/CODE` link that goes straight into the room. The server fills in the preview that texts show. On a computer it copies the link.
+
+### When points land
+
+- The two covers slide together, the link is named, and the points count up. Tap to skip. The clock and the rules don't wait for it.
+- On a direct or shared sample, a few seconds of the original play first. The clip is Apple's 30-second preview, so it may not include the exact part that was sampled.
+- When a game ends, the chain plays back, then **Share recap** can turn it into a video.
+
+### Recaps
+
+After a battle or a solo run, **Share recap** makes a story-sized picture. Songs with a documented sample say what they sample. Daily recaps hide the songs and only say "Contains a sample", so they don't give away answers. **Make a video** records the chain in the browser, in real time. Its sound is the game's own notes, not the songs, since posting the clips would need a music license.
 
 ### The glow
 
 - The light moves with the song. Each clip is scanned once for its low end (kick and bass), and the glow follows that at the playback position. It grows on every hit and lights up on the beat. Pause the song and the light settles.
-- The brightness is capped at three swells a second, because faster flashing can trigger seizures. Keep that cap.
+- The brightness is capped at three swells a second, because faster flashing can trigger seizures. Points landing is one swell that replaces the beat for a second. Keep that cap.
 - Each song's color comes from its album cover. If two songs in a row would look alike, the second is pushed to a clearly different color. Color never means whose turn it is; the pill at the top says that.
 - Clips are 30 seconds and turns are 60, so clips loop. In the last 10 seconds the light speeds up.
 - Songs without a clip still get a color, but no pulse. The phone's Reduce Motion setting turns the movement off.
@@ -88,6 +108,14 @@ src/client/           React app: lobby, battle, solo, ranks, recap picture
 src/client/Stage.tsx  the glow, the turn clock, the songs on the curve
 src/client/player.ts  plays the clip and reports how hard it's hitting
 src/client/beat.ts    finds the beat in a clip (pure, tested)
+src/client/words.ts   says how two songs connect, in plain words (pure, tested)
+src/client/Moment.tsx the scoring moment, sample reveals, countdown ticks
+src/client/Tutorial.tsx  how to play
+src/client/Replay.tsx the chain played back at the end
+src/client/film.ts    records the chain as a video
+src/client/sfx.ts     the game's sounds, made in code
+src/client/mark.ts    the logo. After changing it, run `npx tsx scripts/brand.ts`
+src/server/page.ts    link previews
 src/client/color.ts   cover colors and palettes (pure, tested)
 data/samples.tsv      23,000 documented samples (generated, don't edit)
 data/groups.tsv       who has been in which group (generated, don't edit)

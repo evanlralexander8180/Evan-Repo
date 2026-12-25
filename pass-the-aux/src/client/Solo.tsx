@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RULES } from '../shared/rules';
 import type { DailyBoard, FeedEntry, SoloView, User } from '../shared/types';
+import { Count, Hearing, lead, MomentCard, SampleTap, useMoment, useTicks } from './Moment';
 import { api, socket } from './net';
 import { Blocked, Feed, Line, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
+import { ReplayCard, useReplay } from './Replay';
 import { clock, Sleeves, songs, Stage, Title } from './Stage';
 import { symbols, type Recap } from './share';
+import { learned, Tutorial } from './Tutorial';
 
 function dateLabel(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -19,7 +22,7 @@ function soloRecap(name: string, day: string | null, r: { score: number; links: 
     scores: [{ name, score: r.score }],
     feed: r.feed,
     hideSongs: !!day,
-    caption: `Pass the Aux ${label.toLowerCase()}: ${r.score} points\n${symbols(r.feed)}`,
+    caption: `Play Cousins, ${label.toLowerCase()}: ${r.score} points\n${symbols(r.feed)}`,
   };
 }
 
@@ -51,17 +54,45 @@ export function SoloPage({ user, needLogin }: { user: User | null; needLogin: ()
     };
   }, [user?.id, loadBoard]);
 
-  const start = (mode: 'daily' | 'practice') => (user ? socket.emit('solo:start', mode) : needLogin());
+  const [learning, setLearning] = useState<'daily' | 'practice' | null>(null);
+  const replay = useReplay(run?.feed, run?.status === 'finished', (run?.links ?? 0) >= RULES.soloLinks);
+  const over = run?.status === 'finished';
+  useEffect(() => {
+    if (over) scrollTo(0, 0);
+  }, [over]);
+
+  // The server starts the clock with the run, so anyone new learns the game before it's asked for.
+  function start(mode: 'daily' | 'practice') {
+    if (!user) return needLogin();
+    if (!learned(user)) return setLearning(mode);
+    socket.emit('solo:start', mode);
+  }
 
   if (run?.status === 'playing') return <Run run={run} offset={offset} />;
 
+  if (learning) {
+    return (
+      <Tutorial
+        kind="solo"
+        go={learning === 'daily' ? "Run today's chain" : 'Start practice'}
+        done={() => {
+          setLearning(null);
+          socket.emit('solo:start', learning);
+        }}
+      />
+    );
+  }
+
   const mine = board?.mine;
+  const shown = replay ? replay.list.slice(0, replay.i + 1).map((b) => b.track) : run ? songs(run.feed) : undefined;
   return (
     <div className="solo">
-      <Stage size="page" track={run?.current} silent chain={run ? songs(run.feed) : undefined} curve={run ? undefined : <Sleeves />}>
+      <Stage size="page" track={replay ? shown!.at(-1) : run?.current} silent chain={shown} curve={run ? undefined : <Sleeves />}>
         <div className="bar"><a className="link" href="#/">Home</a><span>{run ? 'Final' : 'Solo'}</span></div>
         <div className="middle">
-          {run ? (
+          {replay ? (
+            <ReplayCard run={replay} />
+          ) : run ? (
             <>
               <Title text={run.links >= RULES.soloLinks ? 'Full chain.' : 'Chain broken.'} />
               <p className="final">{run.score} points, {run.links} of {RULES.soloLinks} links</p>
@@ -126,30 +157,49 @@ function Run({ run, offset }: { run: SoloView; offset: number }) {
   const left = useSecondsLeft(run.deadline, offset);
   const [searching, setSearching] = useState(false);
   useEffect(() => setSearching(false), [run.feed.length]);
+  useTicks(left, true);
+  const [moment, skip] = useMoment(run.feed);
+  const card = moment && !(searching && matchMedia('(max-width: 860px)').matches) ? moment : null;
+  const struck = run.feed.at(-2)?.kind === 'miss' ? run.feed.at(-2) : undefined;
   return (
     <div className={`solo ${searching ? 'searching' : ''}`}>
-      <Stage size="play" track={run.current} chain={songs(run.feed)} left={left}>
+      <Stage
+        size="play"
+        track={run.current}
+        chain={songs(run.feed)}
+        left={left}
+        lead={lead(run.feed)}
+        burst={moment?.at.kind === 'hit' ? { id: moment.id, power: moment.at.cousins ? 1 : 0.7 } : null}
+      >
         <div className="bar">
           <a className="link" href="#/">Home</a>
           <span>{run.day ? `Daily, ${dateLabel(run.day)}` : 'Practice run'}</span>
           <span className="clock" data-testid="clock">{clock(left)}</span>
         </div>
         <div className="middle">
-          <Title text={run.current.title} id="current-title" />
-          <p className="artist">{run.current.artist}</p>
-          {!run.current.preview && <p className="note">No audio clip for this one</p>}
+          {card ? (
+            <MomentCard key={card.id} at={card.at} skip={skip} />
+          ) : (
+            <>
+              <Title text={run.current.title} id="current-title" />
+              <p className="artist">{run.current.artist}</p>
+              <Hearing />
+              {!run.current.preview && <p className="note">No audio clip for this one</p>}
+            </>
+          )}
         </div>
       </Stage>
       <div className="under">
         <Picker
           key={run.feed.length}
-          heading={run.feed.at(-2)?.kind === 'miss' ? `Strike. New song. Play its sample for +${RULES.sampleBonus.direct}.` : 'Connect it.'}
+          heading={struck ? `Strike. New song. Play its sample for +${RULES.sampleBonus.direct}.` : 'Connect it.'}
           event="solo:play"
           open={searching}
           setOpen={setSearching}
         />
+        {struck?.missed && !searching && <SampleTap name={struck.missed}>That last one samples </SampleTap>}
         <div className="lines">
-          <Line label="Score"><b className="score" data-testid="solo-score">{run.score}</b></Line>
+          <Line label="Score"><b className="score" data-testid="solo-score"><Count to={run.score} /></b></Line>
           <Line label="Links"><b data-testid="solo-links">{run.links}</b> of {RULES.soloLinks}</Line>
           <Line label="Strikes"><Strikes n={run.strikes} /></Line>
           <Blocked links={run.blocked} />

@@ -3,6 +3,7 @@ import { RULES } from '../shared/rules';
 import type { LobbyRoom, User } from '../shared/types';
 import { api, socket } from './net';
 import { Sleeves, Stage, Title } from './Stage';
+import { learned, Tutorial } from './Tutorial';
 
 const seated = (r: LobbyRoom) => r.sides.flatMap((s) => s.players);
 
@@ -10,6 +11,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
   const [rooms, setRooms] = useState<LobbyRoom[]>([]);
   const [code, setCode] = useState('');
   const creating = useRef(false);
+  const [learning, setLearning] = useState<'solo' | 'teams' | 'just looking' | null>(null);
 
   useEffect(() => {
     const enter = () => socket.emit('lobby:enter');
@@ -32,8 +34,25 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
 
   function create(mode: 'solo' | 'teams') {
     if (!user) return needLogin();
+    if (!learned(user)) return setLearning(mode);
     creating.current = true;
     socket.emit('room:create', mode);
+  }
+
+  if (learning) {
+    const looking = learning === 'just looking';
+    return (
+      <Tutorial
+        kind="battle"
+        go={looking ? 'Got it' : learning === 'teams' ? 'Open the team room' : 'Start a battle'}
+        done={() => {
+          setLearning(null);
+          if (looking) return;
+          creating.current = true;
+          socket.emit('room:create', learning);
+        }}
+      />
+    );
   }
 
   return (
@@ -68,6 +87,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
             </span>
           </form>
           <a className="line" href="#/ranks"><span>Ranks</span><span>{user ? `You’re at ${user.rating}` : 'Who’s on top'}</span></a>
+          <button className="line" data-testid="howto" onClick={() => setLearning('just looking')}><span>How to play</span><span>30 seconds</span></button>
         </div>
 
         {live.length > 0 && <h2>Live now</h2>}

@@ -1,6 +1,6 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { GroupGraph, SampleGraph, withSamples } from '../shared/rules';
@@ -11,6 +11,7 @@ import { Accounts } from './db';
 import { Room, ratingChange } from './game';
 import { getTrack, provider, searchTracks } from './music';
 import { Solo } from './solo';
+import { page } from './page';
 import { openStore } from './store';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -426,13 +427,20 @@ io.on('connection', (socket) => {
 if (PROD) {
   const dist = resolve('dist');
   if (!existsSync(dist)) throw new Error('Run "npm run build" before "npm start".');
-  app.use(express.static(dist));
-  app.get('*', (_req, res) => res.sendFile(resolve(dist, 'index.html')));
+  const html = readFileSync(resolve(dist, 'index.html'), 'utf8');
+  app.use(express.static(dist, { index: false }));
+  // An invite link is /r/CODE. The page sends the player to the room, and the tags make the preview in a text message.
+  app.get('*', (req, res) => {
+    const origin = process.env.RENDER_EXTERNAL_URL ?? `${req.protocol}://${req.get('host')}`;
+    const code = /^\/r\/([A-Za-z]{4})$/.exec(req.path)?.[1].toUpperCase();
+    const room = code ? rooms.get(code) : undefined;
+    res.set('Cache-Control', 'no-cache').type('html').send(page(html, origin, room?.lobbyView()));
+  });
 } else {
   const { createServer: createVite } = await import('vite');
   const vite = await createVite({ server: { middlewareMode: true, hmr: { server: http } }, appType: 'spa' });
   app.use(vite.middlewares);
 }
 
-http.listen(PORT, () => console.log(`Pass the Aux is live on http://localhost:${PORT}`));
+http.listen(PORT, () => console.log(`Play Cousins is live on http://localhost:${PORT}`));
 void warmStarters();

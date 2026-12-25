@@ -1,4 +1,4 @@
-import type { BlockedLink, Breakdown, FeedEntry, Link, SampleKind, Track } from './types';
+import type { BlockedLink, Breakdown, FeedEntry, Link, SampleInfo, SampleKind, Track } from './types';
 
 export const RULES = {
   turnSeconds: 60,
@@ -102,6 +102,12 @@ export function trackArtists(t: Pick<Track, 'artist' | 'title'>): string[] {
   return [...out];
 }
 
+/** A normalized artist name the way the song's credits write it: "beyonce" becomes "Beyoncé". */
+export function creditName(t: Pick<Track, 'artist' | 'title'>, name: string): string | null {
+  const credits = [t.artist, ...[...t.title.matchAll(FEAT_IN_TITLE)].map((m) => m[1])];
+  return credits.flatMap((c) => [c, ...c.split(SEPARATORS)]).find((c) => normArtist(c) === name)?.trim() ?? null;
+}
+
 const VERSION_SUFFIX =
   /\s+-\s+[^-]*\b(remaster(ed)?|version|edit|mix|remix|live|mono|stereo|single|bonus|deluxe|explicit|clean|acoustic|instrumental|from)\b.*$/i;
 
@@ -151,10 +157,11 @@ export type SampleRow = [string, string, string, string];
 interface SongRef {
   artists: string[];
   title: string;
+  /** as credited, for people to read */
+  record: { title: string; artist: string };
 }
 
-export interface SampleLink {
-  kind: SampleKind;
+export interface SampleLink extends SampleInfo {
   /** the sampled record, or the sampled artist */
   value: string;
 }
@@ -169,7 +176,7 @@ export function sampleTitle(title: string): string {
 }
 
 function ref(artist: string, title: string): SongRef {
-  return { artists: trackArtists({ artist, title }), title: sampleTitle(title) };
+  return { artists: trackArtists({ artist, title }), title: sampleTitle(title), record: { title, artist } };
 }
 
 function overlap(a: string[], b: string[]): boolean {
@@ -191,6 +198,7 @@ export class SampleGraph {
   constructor(rows: Iterable<SampleRow>) {
     for (const [a, t, sa, st] of rows) {
       const entry = { song: ref(a, t), source: ref(sa, st), label: `${st} by ${sa}` };
+      if (isSong(entry.source, entry.song)) continue; // another version of the same song, not a sample
       const source = recordName(entry.source);
       this.uses.set(source, (this.uses.get(source) ?? 0) + 1);
       const list = this.byTitle.get(entry.song.title);
@@ -206,21 +214,21 @@ export class SampleGraph {
   /** The songs a track samples, written for people to read, most sampled source first. */
   sampledIn(t: Pick<Track, 'artist' | 'title'>): string[] {
     const song = ref(t.artist, t.title);
-    const hits = (this.byTitle.get(song.title) ?? []).filter((e) => isSong(e.song, song) && !isSong(e.source, song));
+    const hits = (this.byTitle.get(song.title) ?? []).filter((e) => isSong(e.song, song));
     const labels = new Map(hits.map((e) => [recordName(e.source), e.label]));
     return [...labels].sort(([a], [b]) => this.uses.get(b)! - this.uses.get(a)!).map(([, label]) => label);
   }
 
-  /** Every sample link between two tracks, strongest first. */
+  /** Every sample link from track `a` to the next one, `b`, strongest first. */
   links(a: Pick<Track, 'artist' | 'title'>, b: Pick<Track, 'artist' | 'title'>): SampleLink[] {
     const ra = ref(a.artist, a.title);
     const rb = ref(b.artist, b.title);
     const sa = this.sourcesOf(ra);
     const sb = this.sourcesOf(rb);
     const out: SampleLink[] = [];
-    if (sa.some((s) => isSong(s, rb))) out.push({ kind: 'direct', value: recordName(rb) });
-    if (sb.some((s) => isSong(s, ra))) out.push({ kind: 'direct', value: recordName(ra) });
-    for (const x of sa) if (sb.some((y) => isSong(x, y))) out.push({ kind: 'shared', value: recordName(x) });
+    if (sa.some((s) => isSong(s, rb))) out.push({ kind: 'direct', by: 'prev', value: recordName(rb) });
+    if (sb.some((s) => isSong(s, ra))) out.push({ kind: 'direct', by: 'next', value: recordName(ra) });
+    for (const x of sa) if (sb.some((y) => isSong(x, y))) out.push({ kind: 'shared', value: recordName(x), record: x.record });
     for (const [sources, other] of [[sa, rb], [sb, ra]] as const) {
       for (const s of sources) {
         const artist = s.artists.find((n) => other.artists.includes(n));
@@ -325,22 +333,17 @@ export interface Score {
 export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
   const breakdown: Breakdown[] = [];
   const links: Link[] = [];
-  if (ev.words.length) {
-    breakdown.push({ label: `Title word "${ev.words[0]}"`, pts: RULES.points.title });
-    links.push({ kind: 'title', value: ev.words[0] });
-  }
+  const add = (link: Link, label: string, pts: number, sample?: SampleInfo) => {
+    links.push(link);
+    breakdown.push({ label, pts, link, ...(sample && { sample }) });
+  };
+  if (ev.words.length) add({ kind: 'title', value: ev.words[0] }, `Title word "${ev.words[0]}"`, RULES.points.title);
   // A group link is a kind of artist link, so a pick scores one or the other, never both.
-  if (ev.artists.length) {
-    breakdown.push({ label: `Same artist: ${ev.artists[0]}`, pts: RULES.points.artist });
-    links.push({ kind: 'artist', value: ev.artists[0] });
-  } else if (ev.groups.length) {
-    breakdown.push({ label: `Group member: ${ev.groups[0]}`, pts: RULES.points.artist });
-    links.push({ kind: 'group', value: ev.groups[0] });
-  }
+  if (ev.artists.length) add({ kind: 'artist', value: ev.artists[0] }, `Same artist: ${ev.artists[0]}`, RULES.points.artist);
+  else if (ev.groups.length) add({ kind: 'group', value: ev.groups[0] }, `Group member: ${ev.groups[0]}`, RULES.points.artist);
   if (ev.sample) {
-    const { kind, value } = ev.sample;
-    breakdown.push({ label: `${SAMPLE_LABEL[kind]}: ${value}`, pts: RULES.sampleBonus[kind] });
-    links.push({ kind: 'sample', value });
+    const { value, ...sample } = ev.sample;
+    add({ kind: 'sample', value }, `${SAMPLE_LABEL[sample.kind]}: ${value}`, RULES.sampleBonus[sample.kind], sample);
   }
   if (!breakdown.length) return null;
   if (elapsedSeconds <= RULES.speedBonusSeconds) breakdown.push({ label: 'Quick draw', pts: RULES.points.speed });

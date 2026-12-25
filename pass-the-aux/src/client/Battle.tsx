@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { RULES } from '../shared/rules';
 import type { ChatMessage, RoomView, User } from '../shared/types';
+import { invite } from './invite';
+import { Ask, Count, Hearing, lead, MomentCard, useMoment, useTicks } from './Moment';
 import { socket } from './net';
 import { Blocked, Feed, Line, Picker, Strikes, useSecondsLeft } from './pieces';
 import { RecapButton } from './Recap';
+import { ReplayCard, useReplay } from './Replay';
 import { clock, songs, Stage, Title } from './Stage';
 import type { Recap } from './share';
+import { learned, Tutorial } from './Tutorial';
 
 const REACTIONS = ['🔥', '😂', '💀', '👏', '🗑️'];
 
@@ -23,9 +27,13 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   const [floats, setFloats] = useState<{ id: number; emoji: string; x: number }[]>([]);
   const [gone, setGone] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // New players learn the game before they take the seat, so nobody can start the clock on them.
+  const [ready, setReady] = useState(() => !user || learned(user));
   const left = useSecondsLeft(room?.status === 'playing' ? room.deadline : null, offset);
 
   useEffect(() => {
+    if (user && !learned(user)) return setReady(false);
     const join = () => socket.emit('room:join', code);
     const onRoom = (r: RoomView) => {
       if (r.code !== code) return;
@@ -52,7 +60,8 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
       socket.off('react', onReact);
       socket.off('closed', onClosed);
     };
-  }, [code, user?.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, user?.id, ready]);
 
   const finished = room?.status === 'finished';
   const plays = room?.feed.length ?? 0;
@@ -63,6 +72,14 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
     scrollTo(0, 0);
   }, [finished, onResult]);
 
+  const me = room ? sideOf(room, user) : -1;
+  const live = room?.status === 'playing';
+  const myTurn = live && !!user && room.up === user.id;
+  const [moment, skip] = useMoment(room?.feed, (f) => f.who ?? room?.sides[f.by].name ?? '');
+  const replay = useReplay(room?.feed, finished, me >= 0 && room?.winner === me);
+  useTicks(left, myTurn);
+
+  if (!ready) return <Tutorial kind="battle" go={`Go to room ${code}`} done={() => setReady(true)} />;
   if (gone) {
     return (
       <Stage size="page">
@@ -80,19 +97,15 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
     );
   }
 
-  const me = sideOf(room, user);
-  const live = room.status === 'playing';
-  const myTurn = live && !!user && room.up === user.id;
   const upName = room.sides.flatMap((s) => s.players).find((p) => p.id === room.up)?.name ?? '';
-  const chain = songs(room.feed);
+  const chain = replay ? replay.list.slice(0, replay.i + 1).map((b) => b.track) : songs(room.feed);
+  const card = live && moment && !(searching && matchMedia('(max-width: 860px)').matches) ? moment : null;
   const mine = me >= 0 && me === room.turn;
   // The light's color belongs to the song, so this pill is what says whose turn it is.
   const whose = myTurn ? 'Your turn' : mine ? `${upName} is up` : `${upName}’s turn`;
 
+  const last = room.sides[me]?.players.filter((p) => p.connected).length === 1;
   function leave() {
-    const last = room!.sides[me]?.players.filter((p) => p.connected).length === 1;
-    const warning = room!.teams && !last ? 'Your team plays on without you. Leave anyway?' : 'Leaving now forfeits the battle. Leave anyway?';
-    if (me >= 0 && live && !confirm(warning)) return;
     socket.emit('room:leave');
     location.hash = '#/';
   }
@@ -101,29 +114,33 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
     <div className={`battle ${searching && myTurn ? 'searching' : ''}`}>
       <div className="stagecol">
         <Stage
-          track={room.status === 'waiting' ? null : (room.current ?? chain.at(-1))}
+          track={room.status === 'waiting' ? null : replay ? chain.at(-1) : (room.current ?? chain.at(-1))}
           silent={!live}
           size={live ? 'play' : 'page'}
           chain={room.status === 'waiting' ? undefined : chain}
           left={live ? left : null}
+          lead={lead(room.feed)}
+          burst={moment?.at.kind === 'hit' ? { id: moment.id, power: moment.at.cousins ? 1 : 0.7 } : null}
         >
           <div className="bar">
-            <button className="link" onClick={leave} aria-label="Leave">Leave</button>
+            <button className="link" onClick={() => (me >= 0 && live ? setAsking(true) : leave())} aria-label="Leave">Leave</button>
             {live && <span className={`whose ${myTurn ? 'me' : mine ? 'ours' : ''}`} data-testid="whose">{whose}</span>}
             <span className="clock" data-testid="clock">{live ? clock(left) : ''}</span>
           </div>
           <div className="middle">
             {room.status === 'waiting' && <WaitingTitle room={room} me={me} />}
-            {live && room.current && (
+            {card && <MomentCard key={card.id} at={card.at} skip={skip} />}
+            {live && !card && room.current && (
               <>
                 <Title text={room.current.title} id="current-title" />
                 <p className="artist">{room.current.artist}</p>
-                {room.freePlay && <p className="note">Free aux: any song goes</p>}
+                <Hearing />
+                {room.freePlay && <p className="note">Free pick: any song goes</p>}
                 {!room.current.preview && <p className="note">No audio clip for this one</p>}
               </>
             )}
-            {live && !room.current && <Title text={myTurn ? 'Open with any song.' : `${upName} opens with any song.`} />}
-            {finished && <ResultTitle room={room} me={me} />}
+            {live && !card && !room.current && <Title text={myTurn ? 'Open with any song.' : `${upName} opens with any song.`} />}
+            {finished && (replay ? <ReplayCard run={replay} /> : <ResultTitle room={room} me={me} />)}
           </div>
         </Stage>
 
@@ -133,7 +150,7 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
           {myTurn && (
             <Picker
               key={room.feed.length}
-              heading={room.freePlay ? 'You have the aux. Play anything.' : 'Your move. Connect it.'}
+              heading={room.freePlay ? 'Free pick. Play anything.' : 'Your move. Connect it.'}
               event="game:play"
               open={searching}
               setOpen={setSearching}
@@ -142,7 +159,7 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
           {live && !myTurn && (
             <p className="status">
               {me < 0
-                ? `${upName} has the aux.`
+                ? `${upName} is up.`
                 : mine
                   ? 'Drop ideas in team chat.'
                   : 'Get your next pick ready.'}
@@ -157,6 +174,16 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
           <Feed feed={room.feed} names={room.sides.map((s) => s.name)} />
         </div>
       </div>
+
+      {asking && live && (
+        <Ask
+          title="Leave the battle?"
+          text={room.teams && !last ? 'Your team plays on without you.' : 'Leaving now forfeits it.'}
+          yes="Leave the battle"
+          onYes={leave}
+          close={() => setAsking(false)}
+        />
+      )}
 
       <aside className="crowd">
         <div className="floats" aria-hidden="true">
@@ -210,7 +237,7 @@ function Scores({ room, me, user }: { room: RoomView; me: number; user: User | n
             <span>
               {room.status === 'playing' && <small>{s.turnsLeft} left</small>}
               <Strikes n={s.strikes} />
-              <b className="score" data-testid={`score-${i}`}>{s.score}</b>
+              <b className="score" data-testid={`score-${i}`}><Count to={s.score} /></b>
             </span>
           </div>
         );
@@ -226,7 +253,6 @@ function WaitingTitle({ room, me }: { room: RoomView; me: number }) {
       <>
         <p className="artist">{room.teams ? 'Pick your team' : 'Waiting for an opponent'}</p>
         <div className="bigcode">{room.code}</div>
-        <p className="artist">Send your {room.teams ? 'people' : 'friend'} this code</p>
       </>
     );
   }
@@ -251,6 +277,7 @@ function PickTeams({ room, me, user, needLogin }: { room: RoomView; me: number; 
   const ready = room.sides.every((s) => s.players.some((p) => p.connected));
   return (
     <div className="center">
+      {room.sides.some((s) => s.players.length < RULES.teamMax) && <Invite room={room} quiet={ready} />}
       <div className="teams">
         {room.sides.map((s, i) => (
           <div key={i} className={`team p${i}`} data-testid={`team-${i}`}>
@@ -294,7 +321,20 @@ function Waiting({ room, me, user, needLogin }: { room: RoomView; me: number; us
   const full = room.sides.every((s) => s.players.length > 0);
   if (!full && me < 0 && !user) return <button className="primary wide" onClick={needLogin}>Log in to take it</button>;
   if (full && me >= 0) return <button className="primary wide" data-testid="start" onClick={() => socket.emit('game:start')}>Start the battle</button>;
-  return null;
+  return full ? null : <Invite room={room} />;
+}
+
+/** Opens the phone's share sheet with a link straight into the room. */
+function Invite({ room, quiet }: { room: RoomView; quiet?: boolean }) {
+  const [note, setNote] = useState('');
+  return (
+    <>
+      <button className={`${quiet ? 'grey' : 'primary'} wide`} data-testid="invite" onClick={async () => setNote(await invite(room.code, room.teams))}>
+        {room.teams ? 'Invite your people' : 'Invite a friend'}
+      </button>
+      {note && <p className="hint" role="status">{note}</p>}
+    </>
+  );
 }
 
 function battleRecap(room: RoomView): Recap {
@@ -311,7 +351,7 @@ function battleRecap(room: RoomView): Recap {
     })),
     feed: room.feed,
     hideSongs: false,
-    caption: `Pass the Aux: ${a.name} ${a.score}, ${b.name} ${b.score}. ${headline}`,
+    caption: `Play Cousins: ${a.name} ${a.score}, ${b.name} ${b.score}. ${headline}`,
   };
 }
 

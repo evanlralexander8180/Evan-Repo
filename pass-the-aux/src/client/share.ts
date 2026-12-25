@@ -1,5 +1,6 @@
 import type { FeedEntry } from '../shared/types';
 import { css, palette } from './color';
+import { MARK } from './mark';
 import { shownHue } from './Stage';
 
 export interface Recap {
@@ -15,15 +16,15 @@ export interface Recap {
   caption: string;
 }
 
-const W = 1080;
-const H = 1920;
-const COLORS = ['#ff8a5c', '#35e0c8'];
-const MUTED = '#b4b4bf';
+export const W = 1080;
+export const H = 1920;
+export const SIDES = ['#ff8a5c', '#35e0c8'];
+export const MUTED = '#b4b4bf';
 const BAD = '#ff6b81';
-const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, 'Segoe UI', Roboto, sans-serif";
+export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, 'Segoe UI', Roboto, sans-serif";
 
 /** Shorten text with an ellipsis until it fits. */
-function fit(c: CanvasRenderingContext2D, text: string, max: number): string {
+export function fit(c: CanvasRenderingContext2D, text: string, max: number): string {
   if (c.measureText(text).width <= max) return text;
   let t = text;
   while (t && c.measureText(`${t}…`).width > max) t = t.slice(0, -1);
@@ -41,9 +42,9 @@ export function sampleLine(samples: string[], max = 1): string {
   return `Samples ${samples.slice(0, max).join(', ')}${more > 0 ? `, +${more} more` : ''}`;
 }
 
-/** The same light as the game, in the last song's color. */
-function drawGlow(c: CanvasRenderingContext2D, bottom: number) {
-  const p = palette(shownHue());
+/** The same light as the game. */
+export function drawGlow(c: CanvasRenderingContext2D, bottom: number, hue: number) {
+  const p = palette(hue);
   const r = 900;
   const y = bottom - r;
   const clear = (l: number, ch: number, h: number) => css([l, ch, h]).replace(')', ' / 0)');
@@ -74,6 +75,9 @@ function drawGlow(c: CanvasRenderingContext2D, bottom: number) {
   c.restore();
 }
 
+const mark = typeof Image === 'undefined' ? null : new Image();
+if (mark) mark.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">${MARK}</svg>`)}`;
+
 /** A story-sized picture of the chain. */
 export function drawRecap(r: Recap): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -87,9 +91,10 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
   };
   c.fillStyle = '#000';
   c.fillRect(0, 0, W, H);
-  drawGlow(c, 630);
+  drawGlow(c, 630, shownHue());
 
-  text('Pass the Aux', 80, 116, 36, '#fff', 600);
+  if (mark?.complete) c.drawImage(mark, 66, 72, 64, 64);
+  text('Play Cousins', 136, 116, 36, '#fff', 600);
   c.textAlign = 'right';
   text(r.kicker, W - 80, 116, 36, '#fff', 600, 460);
   c.textAlign = 'center';
@@ -125,7 +130,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
       c.fillRect(80, y - 5, W - 160, 2);
     }
     if (two) {
-      c.fillStyle = miss ? BAD : COLORS[f.by];
+      c.fillStyle = miss ? BAD : SIDES[f.by];
       c.beginPath();
       c.arc(88, y + row * 0.42 - big * 0.34, 8, 0, Math.PI * 2);
       c.fill();
@@ -139,7 +144,7 @@ export function drawRecap(r: Recap): HTMLCanvasElement {
     if (!(crowded && f.samples)) text(sub, (two ? 116 : 80), y + row * 0.76, small, sample ? '#fff' : MUTED, sample ? 600 : 500, W - 330);
     if (!miss && !f.free) {
       c.textAlign = 'right';
-      text(`+${f.points}`, W - 80, y + row * 0.58, big * 1.2, two ? COLORS[f.by] : '#fff', 600);
+      text(`+${f.points}`, W - 80, y + row * 0.58, big * 1.2, two ? SIDES[f.by] : '#fff', 600);
       c.textAlign = 'left';
     }
     // Naming the sample would hand a friend today's answer, so daily recaps only say there is one.

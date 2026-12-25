@@ -59,7 +59,7 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
   --b: clamp(330px, 48svh, 408px); /* how far down it reaches */
   --low: 44px;
   position: relative; height: calc(var(--b) + 104px);
-  transition: --deep 1.1s ease, --mid 1.1s ease, --rim 1.1s ease, --tint 1.1s ease, --halo 1.1s ease, --halo2 1.1s ease, height 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+  transition: --deep 1.1s ease, --mid 1.1s ease, --rim 1.1s ease, --tint 1.1s ease, --halo 1.1s ease, --halo2 1.1s ease;
 }
 .stage.play { --b: clamp(350px, 54svh, 466px); --low: 34px; }
 .stage.small { --b: 210px; --low: 70px; height: calc(var(--b) + 40px); }
@@ -127,6 +127,56 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
 .note { text-shadow: none; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); }
 .final { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .bigcode { font-size: clamp(56px, 17vw, 84px); line-height: 1; font-weight: 600; letter-spacing: 0.06em; margin-right: -0.06em; }
+
+/* the scoring moment. Everything is written in its finished place, and the motion only brings it there. */
+.moment { background: none; border: 0; padding: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-shadow: inherit; }
+.pair { display: flex; justify-content: center; }
+.pair > * { width: clamp(58px, 10svh, 104px); height: clamp(58px, 10svh, 104px); border-radius: 50%; object-fit: cover; box-shadow: 0 6px 26px rgba(0, 0, 0, 0.35); }
+.pair > :first-child { margin-right: -22px; animation: meet-left 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards; }
+.pair > :last-child { animation: meet-right 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards; }
+.nocover { display: grid; place-items: center; background: rgba(255, 255, 255, 0.24); font-style: normal; font-size: 28px; }
+.headline { font-size: clamp(23px, 6.6vw, 36px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.06; max-width: 520px; overflow-wrap: anywhere; animation: settle 0.35s 0.3s ease-out backwards; }
+.linkline { font-size: 16px; font-weight: 500; line-height: 1.25; max-width: 440px; overflow-wrap: anywhere; animation: settle 0.35s 0.38s ease-out backwards; }
+.slam { display: inline-flex; align-items: center; gap: 10px; font-size: clamp(38px, 11vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; animation: slam 0.38s 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
+.slam small { letter-spacing: 0; font-weight: 600; background: rgba(0, 0, 0, 0.3); padding: 5px 11px; border-radius: 999px; line-height: 1.2; }
+.moment.miss .headline { font-size: clamp(38px, 11vw, 58px); animation: shake 0.42s ease-out; }
+@keyframes meet-left { from { transform: translateX(-46vw); opacity: 0; } }
+@keyframes meet-right { from { transform: translateX(46vw); opacity: 0; } }
+@keyframes settle { from { transform: translateY(12px); opacity: 0; } }
+@keyframes slam { from { transform: scale(2.3); opacity: 0; } }
+@keyframes shake { 0%, 100% { transform: none; } 20% { transform: translateX(-13px); } 45% { transform: translateX(10px); } 70% { transform: translateX(-6px); } }
+.replay .linkline, .replay .headline { animation: none; }
+.bigcover > * { display: grid; width: clamp(88px, 16svh, 150px); height: clamp(88px, 16svh, 150px); border-radius: 50%; object-fit: cover; box-shadow: 0 8px 34px rgba(0, 0, 0, 0.4); }
+.bigcover { animation: arrive 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards; }
+@keyframes arrive { from { transform: translateX(110px) scale(0.75); opacity: 0; } }
+.replaytitle { font-size: clamp(21px, 6vw, 30px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; max-width: 480px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.stage .middle:has(.moment) { padding-bottom: 7%; }
+
+/* a record you can tap to hear */
+.sampletap { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; font-size: 15px; font-weight: 500; line-height: 1.25; }
+.sampletap > span { color: inherit; font-size: inherit; min-width: 0; overflow-wrap: anywhere; }
+.sampletap svg { flex: none; width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: var(--grey); fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.sampletap .solid { fill: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.under > .sampletap { justify-self: center; }
+.row.miss .sampletap { color: #fff; }
+.row.miss .sampletap span { color: #fff; }
+
+/* how to play */
+.app:has(.tutorial) .top { display: none; }
+.tutorial .stage:not(:has(.curve)) { height: calc(var(--b) + 24px); }
+.tutorial .line { min-height: 46px; }
+.dots { display: inline-flex; gap: 6px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+.dots i.on { background: #fff; }
+.skip { justify-self: end; }
+.tutorial .heading { min-height: 2.7em; display: grid; place-items: center; text-wrap: balance; font-size: 16px; }
+.picks { display: grid; gap: 10px; }
+.pickone { min-height: 68px; padding: 8px 22px 8px 10px; border-radius: 38px; justify-content: flex-start; gap: 14px; text-align: left; }
+.pickone .art { width: 52px; height: 52px; font-style: normal; }
+.pickone span { display: grid; line-height: 1.25; min-width: 0; }
+.pickone span i { font-style: normal; font-weight: 500; font-size: 15px; color: #d0d0d8; }
+.pickone span b { font-weight: 600; }
 
 /* songs riding the curve */
 .curve { position: absolute; left: 50%; top: calc(var(--b) - var(--d) / 2); width: 0; height: 0; transition: opacity 0.2s; }
@@ -208,7 +258,6 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
 .links { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .tag { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--grey); color: #dcdce4; }
 .tag.gold { background: #fff; color: #000; }
-.sampled { font-size: 14px; margin-top: 6px; }
 .pts { font-weight: 600; font-size: 20px; font-variant-numeric: tabular-nums; }
 .row .pts, .row .tag.who { color: var(--p0); }
 .row.p1 .pts, .row.p1 .tag.who { color: var(--p1); }
@@ -246,7 +295,16 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
 /* home */
 .top { position: absolute; z-index: 2; left: 0; right: 0; top: max(8px, env(safe-area-inset-top)); padding: 0 22px; min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
 .top a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
-.logo { font-size: 18px; letter-spacing: -0.02em; }
+.brand { display: inline-flex; align-items: center; gap: 9px; }
+.brand .mark { height: 30px; overflow: visible; }
+.brand .word { height: 17px; fill: #fff; overflow: visible; }
+/* the signature move: two plays slide together, the same way two covers do when a link lands */
+.brand .back { animation: from-left 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards; }
+.brand .front { animation: from-right 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards; }
+.brand .both { animation: appear 0.25s 0.6s ease-out backwards; }
+@keyframes from-left { from { transform: translateX(-60px); opacity: 0; } }
+@keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
+@keyframes appear { from { opacity: 0; } }
 .me b { font-weight: 600; }
 .rules table, .ranks table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .rules { padding: 0 6px; }
@@ -266,7 +324,15 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
 .modal label input { color: #fff; background: #2f2f35; font-size: 17px; }
 .modal .link { justify-content: center; }
 .modal.recap { width: min(400px, 100%); max-height: calc(100svh - 32px); overflow-y: auto; justify-items: center; }
-.modal.recap img { max-height: 58svh; max-width: 100%; border-radius: 22px; }
+.modal.ask { color: inherit; border: 0; margin: auto; text-align: center; }
+.modal.ask::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.modal.ask p { color: #d6d6de; margin-bottom: 6px; }
+.filming { width: 100%; display: grid; gap: 10px; justify-items: center; }
+progress { width: 100%; height: 8px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: #38383f; }
+progress::-webkit-progress-bar { background: #38383f; }
+progress::-webkit-progress-value { background: #fff; }
+progress::-moz-progress-bar { background: #fff; }
+.modal.recap img, .modal.recap video, .modal.recap canvas:not([hidden]) { max-height: 58svh; max-width: 100%; border-radius: 22px; }
 .recap-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
 .result .recap-actions { width: 100%; }
 .result .recap-actions > * { flex: 1 1 100%; min-height: 56px; }
@@ -287,6 +353,14 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
   .searching .searchbar { order: -2; }
 }
 
+/* Small phones: the light gives up some height so both practice picks fit. */
+@media (max-height: 620px) and (max-width: 860px) {
+  .tutorial .stage { --b: 252px; --low: 60px; height: calc(var(--b) + 96px); }
+  .tutorial .middle { padding-bottom: 0; }
+  .tutorial .moment :is(.note, .linkline) { display: none; }
+  .tutorial .title { font-size: 34px; }
+}
+
 /* On a wide screen, the room sits beside the light. */
 @media (min-width: 861px) {
   .battle { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-width: 1180px; margin: 0 auto; }
@@ -295,6 +369,7 @@ input::placeholder { color: #c9c9d2; opacity: 1; }
   .battle .stage { --d: 760px; }
   .battle .glow { width: 200vw; }
   .stage .middle, .stage.page .middle { padding-bottom: 60px; }
+  .stage .middle:has(.moment) { padding-bottom: 40px; }
   .stage.small .middle { padding-bottom: 0; }
   .title { max-width: 470px; }
   .bar { width: min(100%, 470px); margin: 0 auto; }

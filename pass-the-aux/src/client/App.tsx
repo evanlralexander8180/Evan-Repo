@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { User } from '../shared/types';
 import { Battle } from './Battle';
 import { Lobby, Ranks } from './Lobby';
+import { Logo } from './Logo';
 import { api, refreshSocket, socket } from './net';
 import { SoloPage } from './Solo';
 
@@ -57,7 +58,7 @@ export function App() {
       {/* Every other page puts its own bar inside the light. */}
       {route.name === 'lobby' && (
         <header className="top">
-          <a className="logo" href="#/">Pass the Aux</a>
+          <a className="logo" href="#/"><Logo /></a>
           {user ? (
             <a className="me" href="#/ranks" data-testid="me"><b>{user.username}</b> {user.rating}</a>
           ) : (
