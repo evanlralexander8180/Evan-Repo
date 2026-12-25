@@ -63,6 +63,11 @@ export async function searchItunes(raw: string): Promise<SearchResult> {
   return { tracks: hit.tracks, source: 'itunes' };
 }
 
+/** Many songs in one call. Apple allows up to 200 ids. */
+export async function lookupMany(ids: number[]): Promise<Track[]> {
+  return call(`lookup?id=${ids.join(',')}`);
+}
+
 export async function lookupItunes(trackId: string): Promise<Track | null> {
   return (await call(`lookup?id=${trackId}`))[0] ?? null;
 }

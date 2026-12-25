@@ -4,7 +4,7 @@ import { loadGroups, loadSamples } from '../src/server/data';
 import { Chain } from '../src/server/chain';
 import { Room } from '../src/server/game';
 import { Solo } from '../src/server/solo';
-import { STARTERS } from '../data/starters';
+import { STARTERS, type Starter } from '../data/starters';
 import { dealer, starterFor, today } from '../src/server/daily';
 import type { SampleRow } from '../src/shared/rules';
 import type { BlockedLink, Link, Track } from '../src/shared/types';
@@ -226,7 +226,7 @@ describe('samples in the recap', () => {
 
   it('stays hidden until the game is over', () => {
     const solo = new Solo(1, null, t('Biggie', 'Juicy'), { ...graphs, samples: graph },
-      { at: (n) => ['Artist', `Song ${n}`], load: async ([a, b]) => t(a, b) }, { onChange: () => {}, onFinish: () => {} });
+      { at: (n) => ['Artist', `Song ${n}`, n], load: async ([a, b]) => t(a, b) }, { onChange: () => {}, onFinish: () => {} });
     expect(JSON.stringify(solo.view())).not.toContain('Mtume');
     for (let i = 0; i < RULES.maxStrikes; i++) solo.play(t(`Nobody${i}`, `Zz${i}`));
     expect(solo.status).toBe('finished');
@@ -449,14 +449,14 @@ describe('shipped data', () => {
 });
 
 describe('solo', () => {
-  const DEALT: [string, string][] = [
+  const DEALT = ([
     ['Drake', "God's Plan"], ['TLC', 'No Scrubs'], ['Queen', 'Bohemian Rhapsody'],
     ['Usher', 'Yeah!'], ['Adele', 'Hello'], ['Prince', 'Kiss'], ['Nas', 'One Mic'],
-  ];
+  ] as const).map(([artist, title], i): Starter => [artist, title, i]);
   function run(day: string | null = '2026-12-23') {
     const onFinish = vi.fn();
-    const at = (n: number): [string, string] => DEALT[n];
-    const load = async ([artist, title]: [string, string]) => t(artist, title);
+    const at = (n: number) => DEALT[n];
+    const load = async ([artist, title]: Starter) => t(artist, title);
     const solo = new Solo(1, day, t('Drake', "God's Plan"), graphs, { at, load }, { onChange: () => {}, onFinish });
     return { solo, onFinish };
   }
@@ -513,6 +513,7 @@ describe('solo', () => {
   it('only deals songs with a documented sample, so every new song after a strike has a bonus in it', () => {
     const samples = new SampleGraph(loadSamples());
     const seen = new Set<string>();
+    expect(new Set(STARTERS.map(([, , id]) => id)).size).toBe(STARTERS.length);
     for (const [artist, title] of STARTERS) {
       const sources = samples.sampledIn({ artist, title });
       expect(sources, `${artist}, ${title}`).not.toEqual([]);

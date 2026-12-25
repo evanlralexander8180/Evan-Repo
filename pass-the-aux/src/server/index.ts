@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { GroupGraph, SampleGraph, withSamples } from '../shared/rules';
 import type { ChatMessage, User } from '../shared/types';
-import { dealer, starterTrack, today } from './daily';
+import { dealer, starterTrack, today, warmStarters } from './daily';
 import { loadGroups, loadSamples } from './data';
 import { Accounts } from './db';
 import { Room, ratingChange } from './game';
@@ -435,3 +435,4 @@ if (PROD) {
 }
 
 http.listen(PORT, () => console.log(`Pass the Aux is live on http://localhost:${PORT}`));
+void warmStarters();

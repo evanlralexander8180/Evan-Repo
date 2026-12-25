@@ -1,4 +1,5 @@
 import { RULES, withSamples } from '../shared/rules';
+import type { Starter } from '../../data/starters';
 import type { Graphs } from '../shared/rules';
 import type { FeedEntry, SoloView, Track } from '../shared/types';
 import { Chain } from './chain';
@@ -31,9 +32,9 @@ export class Solo {
     private graphs: Graphs,
     private songs: {
       /** the nth song this run deals; 0 is the starter */
-      at(n: number): [string, string];
+      at(n: number): Starter;
       /** adds the clip and artwork */
-      load(song: [string, string]): Promise<Track>;
+      load(song: Starter): Promise<Track>;
     },
     private hooks: { onChange(run: Solo): void; onFinish(run: Solo): void },
   ) {
