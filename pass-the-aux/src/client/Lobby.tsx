@@ -95,7 +95,7 @@ export function Lobby({ user, needLogin }: { user: User | null; needLogin: () =>
           {live.map((r) => (
             <a key={r.code} className="line" href={`#/room/${r.code}`}>
               <span>{r.sides[0].name} <b>{r.sides[0].score}</b>, {r.sides[1].name} <b>{r.sides[1].score}</b></span>
-              <span>Watch</span>
+              <span>{r.teams && seated(r).length < RULES.teamMax * 2 ? 'Join or watch' : 'Watch'}</span>
             </a>
           ))}
         </div>

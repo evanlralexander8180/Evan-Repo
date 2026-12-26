@@ -56,6 +56,8 @@ export interface PlayerView {
   name: string;
   rating: number;
   connected: boolean;
+  /** sat down after the match ended, so they're in for the next one */
+  next?: true;
 }
 
 /** One half of a battle: a single player, or a team. */

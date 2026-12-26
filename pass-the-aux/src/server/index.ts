@@ -322,7 +322,7 @@ io.on('connection', (socket) => {
     enter(r, 'spectator'); // full room, live battle, or a guest: watch it
   });
 
-  /** Before a team battle: pick a side, switch sides, or step in from the crowd. */
+  /** In a team battle: pick a side, switch sides before it starts, or step in from the crowd at any time. */
   socket.on('room:side', (side: unknown) => {
     const r = room();
     if (!r?.teams || (side !== 0 && side !== 1)) return;

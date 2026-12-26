@@ -10,7 +10,7 @@ export function preview(room?: LobbyRoom): { title: string; about: string } {
   if (!room) return plain;
   const names = room.sides.flatMap((s) => s.players.map((p) => p.name));
   if (room.status === 'playing') {
-    return { title: `${room.sides[0].name} vs ${room.sides[1].name}, live now`, about: 'Come watch the battle on Play Cousins.' };
+    return { title: `${room.sides[0].name} vs ${room.sides[1].name}, live now`, about: room.teams && names.length < RULES.teamMax * 2 ? 'Come jump on a team on Play Cousins.' : 'Come watch the battle on Play Cousins.' };
   }
   if (!names.length || room.status === 'finished') return plain;
   return {

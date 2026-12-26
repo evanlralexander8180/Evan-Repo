@@ -482,6 +482,65 @@ describe('team battles', () => {
     expect(room.view().forfeit).toBe(true);
   });
 
+  it('lets someone jump onto a team mid-battle, and gives them a turn', () => {
+    const { room } = setup(2);
+    room.join(people[1], 1);
+    room.start(1);
+    expect(room.join(people[2])).toMatch(/already started/i); // opening the room only watches
+    expect(room.join(people[2], 1)).toBeNull();
+    const order: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      order.push(room.up!);
+      room.play(room.up!, t(`Artist ${i}`, i % 2 ? `Zed${i}` : `Word${i}`));
+    }
+    expect(order.filter((id) => id !== 1)).toEqual([people[1].id, people[2].id]);
+    expect(room.sides.map((s) => s.turnsLeft)).toEqual([8, 8]); // a bigger team gets no extra turns
+    expect(room.join(people[2], 0)).toBeNull();
+    expect(names(room, 1)).toContain(people[2].username); // no switching sides once it's on
+    room.dispose();
+  });
+
+  it('keeps a seat for someone who lost their connection mid-battle, but not for someone who left', () => {
+    const { room } = setup();
+    for (const p of [people[5], people[6]]) room.join(p, 1);
+    room.start(1);
+    const [side, id] = [1, room.on(1)[0].id];
+    while (room.on(side).length < RULES.teamMax) room.join({ id: 100 + room.on(side).length, username: 'x', rating: 1000 }, side);
+    room.setConnected(id, false);
+    expect(room.join({ id: 200, username: 'late', rating: 1000 }, side)).toMatch(/full/i);
+    room.leave(id);
+    expect(room.join({ id: 200, username: 'late', rating: 1000 }, side)).toBeNull();
+    room.dispose();
+  });
+
+  it('seats someone after the last song for the next battle only', () => {
+    const { room } = setup(2);
+    room.join(people[1], 1);
+    room.start(1);
+    room.leave(people[1].id);
+    expect(room.join(people[2], 1)).toBeNull();
+    expect(room.view().sides[1].players.find((p) => p.id === people[2].id)!.next).toBe(true);
+    expect(room.start(1)).toBeNull(); // their seat is enough to go again
+    expect(room.view().sides[1].players.map((p) => [p.id, p.next])).toEqual([[people[2].id, undefined]]);
+    room.dispose();
+  });
+
+  it('turns a one-on-one room into teams, but not mid-battle', () => {
+    const room = new Room('SOLO', graphs, { onChange: () => {}, onFinish: () => null });
+    for (const p of people.slice(0, 2)) room.join(p);
+    expect(room.join(people[2], 0)).toMatch(/full/i);
+    expect(room.regroup(people[1].id)).toMatch(/host/i);
+    room.start(people[0].id);
+    expect(room.join(people[2], 0)).toMatch(/already started/i);
+    expect(room.regroup(people[0].id)).toMatch(/finish/i);
+    room.leave(people[1].id);
+    expect(room.regroup(people[0].id)).toBeNull();
+    expect(room.view()).toMatchObject({ teams: true, status: 'waiting' });
+    expect(room.join(people[2], 1)).toBeNull();
+    expect(room.start(people[0].id)).toBeNull();
+    room.dispose();
+  });
+
   it('can go back to picking teams, with room for new people', () => {
     const { room } = setup();
     room.start(1);

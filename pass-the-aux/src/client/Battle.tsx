@@ -73,10 +73,12 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
   }, [finished, onResult]);
 
   const me = room ? sideOf(room, user) : -1;
+  // Someone who sat down after the final song didn't win or lose it.
+  const played = room?.sides[me]?.players.some((p) => p.id === user?.id && !p.next) ? me : -1;
   const live = room?.status === 'playing';
   const myTurn = live && !!user && room.up === user.id;
   const [moment, skip] = useMoment(room?.feed, (f) => f.who ?? room?.sides[f.by].name ?? '');
-  const replay = useReplay(room?.feed, finished, me >= 0 && room?.winner === me);
+  const replay = useReplay(room?.feed, finished, played >= 0 && room?.winner === played);
   useTicks(left, myTurn);
 
   if (!ready) return <Tutorial kind="battle" go={`Go to room ${code}`} done={() => setReady(true)} />;
@@ -140,7 +142,7 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
               </>
             )}
             {live && !card && !room.current && <Title text={myTurn ? 'Open with any song.' : `${upName} opens with any song.`} />}
-            {finished && (replay ? <ReplayCard run={replay} /> : <ResultTitle room={room} me={me} />)}
+            {finished && (replay ? <ReplayCard run={replay} /> : <ResultTitle room={room} me={played} />)}
           </div>
         </Stage>
 
@@ -159,12 +161,13 @@ export function Battle({ code, user, needLogin, onResult }: Props) {
           {live && !myTurn && (
             <p className="status">
               {me < 0
-                ? `${upName} is up.`
+                ? `${upName} is up.${room.teams ? '' : ' This one is one on one, so you’re watching.'}`
                 : mine
                   ? 'Drop ideas in team chat.'
                   : 'Get your next pick ready.'}
             </p>
           )}
+          {room.status !== 'waiting' && room.teams && me < 0 && <JumpIn room={room} user={user} needLogin={needLogin} />}
           {finished && <Result room={room} me={me} user={user} />}
           <div className="lines">
             {room.status !== 'waiting' && <Scores room={room} me={me} user={user} />}
@@ -229,6 +232,7 @@ function Scores({ room, me, user }: { room: RoomView; me: number; user: User | n
                       {k > 0 && ', '}
                       {p.id === user?.id ? 'you' : p.name}
                       {!p.connected && <i className="away"> away</i>}
+                      {p.next && ' (next one)'}
                     </span>
                   ))}
                 </small>
@@ -317,11 +321,45 @@ function PickTeams({ room, me, user, needLogin }: { room: RoomView; me: number; 
   );
 }
 
+/** A team battle that's already going: anyone watching can pick a side. */
+function JumpIn({ room, user, needLogin }: { room: RoomView; user: User | null; needLogin: () => void }) {
+  const open = (i: number) => room.sides[i].players.filter((p) => p.connected).length < RULES.teamMax;
+  if (!open(0) && !open(1)) return <p className="hint status">Both teams are full, so you’re watching.</p>;
+  return (
+    <div className="center jumpin" data-testid="jumpin">
+      <p className="heading">{room.status === 'playing' ? 'Jump in. Pick a team.' : 'Pick a team for the next one.'}</p>
+      <div className="teams">
+        {room.sides.map((s, i) => (
+          <button key={i} className={`grey p${i}`} data-testid={`join-${i}`} disabled={!open(i)} onClick={() => (user ? socket.emit('room:side', i) : needLogin())}>
+            {s.name}{!open(i) && ', full'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Turns a one-on-one room into a team battle, so more than two can play. */
+const ToTeams = () => (
+  <button className="grey wide" data-testid="to-teams" onClick={() => socket.emit('room:regroup')}>Switch to teams</button>
+);
+const oneOnOne = (room: RoomView) => {
+  const host = room.sides.flatMap((s) => s.players).find((p) => p.id === room.host);
+  return <p className="hint status">This room is one on one.{host && ` ${host.name} can switch it to teams so you can play.`}</p>;
+};
+
 function Waiting({ room, me, user, needLogin }: { room: RoomView; me: number; user: User | null; needLogin: () => void }) {
   const full = room.sides.every((s) => s.players.length > 0);
   if (!full && me < 0 && !user) return <button className="primary wide" onClick={needLogin}>Log in to take it</button>;
-  if (full && me >= 0) return <button className="primary wide" data-testid="start" onClick={() => socket.emit('game:start')}>Start the battle</button>;
-  return full ? null : <Invite room={room} />;
+  const host = !!user && user.id === room.host;
+  if (full && me < 0) return oneOnOne(room);
+  return (
+    <div className="center">
+      {full ? <button className="primary wide" data-testid="start" onClick={() => socket.emit('game:start')}>Start the battle</button> : <Invite room={room} />}
+      {host && <ToTeams />}
+      {host && full && room.spectators > 0 && <p className="hint">{room.spectators} more in the room. Switch to teams to let them play.</p>}
+    </div>
+  );
 }
 
 /** Opens the phone's share sheet with a link straight into the room. */
@@ -347,7 +385,7 @@ function battleRecap(room: RoomView): Recap {
     scores: room.sides.map((s) => ({
       name: s.name,
       score: s.score,
-      roster: room.teams ? s.players.map((p) => p.name).join(', ') : undefined,
+      roster: room.teams ? s.players.filter((p) => !p.next).map((p) => p.name).join(', ') : undefined,
     })),
     feed: room.feed,
     hideSongs: false,
@@ -374,8 +412,11 @@ function Result({ room, me, user }: { room: RoomView; me: number; user: User | n
         {room.teams && isHost && (
           <button className="ghost" data-testid="regroup" onClick={() => socket.emit('room:regroup')}>Change teams</button>
         )}
+        {!room.teams && isHost && <ToTeams />}
         <RecapButton recap={battleRecap(room)} />
       </div>
+      {!room.teams && me < 0 && oneOnOne(room)}
+      {mine?.next && !isHost && <p className="hint">You’re in for the next one. The host starts it.</p>}
       {mine && !here && <p className="hint">{room.teams ? 'The other team left the room.' : 'Your opponent left the room.'}</p>}
     </div>
   );

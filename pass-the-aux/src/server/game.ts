@@ -11,6 +11,8 @@ interface Player {
   connected: boolean;
   /** walked out, rather than lost their connection */
   left: boolean;
+  /** sat down after the match ended, so they're in for the next one */
+  next: boolean;
 }
 
 interface Side {
@@ -59,7 +61,7 @@ export class Room {
     readonly code: string,
     private graphs: Graphs,
     private hooks: RoomHooks,
-    readonly teams = false,
+    public teams = false,
   ) {
     this.chain = new Chain(graphs);
   }
@@ -79,7 +81,10 @@ export class Room {
     return this.players.find((p) => p.connected)?.id ?? null;
   }
 
-  /** Take a seat, come back to one, or (before a team battle starts) switch to the side given. */
+  /**
+   * Take a seat, come back to one, or (before a team battle starts) switch to the side given.
+   * Once a team battle is on, anyone can still jump in by naming a side. The score, turns, and strikes belong to the team, so it's fair.
+   */
   join(user: { id: number; username: string; rating: number }, side?: number): string | null {
     const seated = this.player(user.id);
     const moving = this.teams && this.status === 'waiting' && side !== undefined && side !== seated?.side;
@@ -90,23 +95,24 @@ export class Room {
       this.changed();
       return null;
     }
-    if (this.status !== 'waiting') return 'That battle already started. You can watch it.';
+    if (this.status !== 'waiting' && !(this.teams && side !== undefined)) return 'That battle already started. You can watch it.';
     const smaller = this.on(1).length < this.on(0).length ? 1 : 0;
     const spot = [side ?? smaller, ...(side === undefined ? [1 - smaller] : [])].find((s) => this.makeRoom(s));
     if (spot === undefined) return side === undefined ? 'That room is full. You can watch it.' : 'That team is full.';
     if (seated) seated.side = spot;
     else {
-      this.players.push({ id: user.id, name: user.username, rating: user.rating, side: spot, connected: true, left: false });
+      this.players.push({ id: user.id, name: user.username, rating: user.rating, side: spot, connected: true, left: false, next: this.status === 'finished' });
     }
+    this.cover();
     this.changed();
     return null;
   }
 
-  /** Is there a seat on this side? Someone who lost their connection gives theirs up if it's needed. */
+  /** Is there a seat on this side? Someone who lost their connection gives theirs up if it's needed, but mid-battle only if they walked out. */
   private makeRoom(side: number): boolean {
     const seats = this.teams ? RULES.teamMax : 1;
     if (this.on(side).length < seats) return true;
-    const away = this.on(side).find((p) => !p.connected);
+    const away = this.on(side).find((p) => (this.status === 'playing' ? p.left : !p.connected));
     if (away) this.players.splice(this.players.indexOf(away), 1);
     return !!away;
   }
@@ -160,17 +166,21 @@ export class Room {
     }
     if (this.status === 'finished') this.starter = 1 - this.starter; // rematch: other side opens
     this.reset();
+    this.players.forEach((p) => (p.next = false));
     this.status = 'playing';
     this.beginTurn(this.starter);
     return null;
   }
 
-  /** After a team battle, go back to picking teams. Anyone watching can take a seat. */
+  /** Go to picking teams: after a team battle, or to turn a one-on-one room into a team battle. Anyone watching can take a seat. */
   regroup(userId: number): string | null {
-    if (!this.teams || this.status !== 'finished') return 'There is nothing to reset.';
-    if (userId !== this.host) return 'The host picks new teams.';
+    if (this.status === 'playing') return 'Finish this battle first.';
+    if (userId !== this.host) return 'The host sets the teams.';
+    if (this.teams && this.status === 'waiting') return null;
+    this.teams = true;
     this.reset();
     this.players = this.players.filter((p) => p.connected);
+    this.players.forEach((p) => (p.next = false));
     this.status = 'waiting';
     this.changed();
     return null;
@@ -310,7 +320,7 @@ export class Room {
 
   private sideView(side: number): SideView {
     const { score, strikes, turnsLeft } = this.sides[side];
-    const players = this.on(side).map(({ id, name, rating, connected }) => ({ id, name, rating, connected }));
+    const players = this.on(side).map(({ id, name, rating, connected, next }) => ({ id, name, rating, connected, ...(next && { next }) }));
     return { name: this.sideName(side), score, strikes, turnsLeft, players };
   }
 

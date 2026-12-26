@@ -55,6 +55,8 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 ### Team battles
 
 - Two teams, up to 4 a side. Uneven teams are fine. Everyone picks a side in the room, and the host starts it.
+- Anyone watching can jump onto a team at any time, even mid-battle. After the last song, they're in for the next one.
+- The host of a one-on-one room can switch it to teams before or after a battle, so a third person isn't stuck watching.
 - Teammates take turns answering. The team shares its score, 10 turns, and 5 strikes.
 - Team chat is private to the team. If whoever is up drops out, a teammate takes over on the same clock.
 - A team forfeits only when all of its players have left.
