@@ -49,7 +49,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - Spelling is loose for title words: "Playas" matches "Players", "Rollin'" matches "Rolling", "Luv" matches "Love". The rules are in `src/shared/spelling.ts`.
 - Words in parentheses count. Labels that say which recording it is don't (Remix, Radio Edit, Live, Part 2, Interlude), in parentheses or on the end of a title, or every remix would connect to every other. The same words count when they're part of the song's name: "(On the Radio)", "(Dance With Me)", "Live Forever", "Part of Me". Featured artists in parentheses count as artists, not words.
 - Time points use the moment the pick reaches the server, so a slow song lookup doesn't cost anything. Songs the game deals in solo earn nothing.
-- Sample bonuses only come from documented samples in `data/samples.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original.
+- Sample bonuses only come from documented samples in `data/samples.tsv` and `data/samples-extra.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original.
 - Ratings use Elo (K=32), starting at 1000.
 
 ### Team battles
@@ -127,6 +127,7 @@ src/client/color.ts   cover colors and palettes (pure, tested)
 data/samples.tsv      23,000 documented samples (generated, don't edit)
 data/groups.tsv       who has been in which group (generated, don't edit)
 data/groups-extra.tsv members the build leaves out (edit this one)
+data/samples-extra.tsv  documented samples MusicBrainz is missing, kept by hand with where each is documented
 data/starters.ts      every song a solo run deals, each with a documented sample
 data/demo.ts          offline demo catalog
 ```

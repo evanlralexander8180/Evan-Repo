@@ -563,6 +563,14 @@ describe('shipped data', () => {
     expect(real.samples.links(t('The Notorious B.I.G.', 'Juicy'), t('Mtume', 'Juicy Fruit'))[0].kind).toBe('direct');
     expect(real.samples.links(t('Kanye West', 'Stronger'), t('Daft Punk', 'Harder, Better, Faster, Stronger'))[0].kind).toBe('direct');
   });
+  it('adds documented samples MusicBrainz is missing', () => {
+    const dey = t('Shawty Lo', 'Dey Know');
+    for (const now of [t('Kirk Franklin & GloRilla', 'This Time'), t('Kirk Franklin', 'This Time (feat. GloRilla)')]) {
+      for (const [a, b] of [[dey, now], [now, dey]]) expect(score(evaluate(a, b, [], real), 60)).toMatchObject({ points: RULES.sampleBonus.shared });
+    }
+    expect(score(evaluate(dey, t('Mandrill', 'Children of the Sun'), [], real), 60)!.points).toBe(RULES.sampleBonus.direct);
+    expect(score(evaluate(dey, t('John Legend', 'This Time'), [], real), 60)).toBeNull(); // same title, different song
+  });
   it('has group members, without mixing up acts that share a name', () => {
     expect(real.groups.linked('beyonce', 'destinys child')).toBe(true);
     expect(real.groups.linked('method man', 'wu tang clan')).toBe(true);

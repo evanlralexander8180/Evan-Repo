@@ -10,6 +10,7 @@ function rows(name: string): string[][] {
     .map((line) => line.split('\t'));
 }
 
-export const loadSamples = () => rows('samples.tsv') as SampleRow[];
+/** samples-extra.tsv is a short hand-kept list of documented samples MusicBrainz is missing. */
+export const loadSamples = () => [...rows('samples.tsv'), ...rows('samples-extra.tsv')] as SampleRow[];
 /** groups-extra.tsv is a short hand-kept list of members the MusicBrainz build leaves out. */
 export const loadGroups = () => [...rows('groups.tsv'), ...rows('groups-extra.tsv')] as GroupRow[];
