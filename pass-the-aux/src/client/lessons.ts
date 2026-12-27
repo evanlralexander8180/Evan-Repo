@@ -26,7 +26,7 @@ export const LESSONS: Lesson[] = [
     on: song(217613305, 'Juicy', 'The Notorious B.I.G.'),
     ask: 'Both of these connect. One pays a lot more.',
     picks: [
-      { track: song(192485479, 'Juicy Fruit', 'Mtume'), points: 7 },
+      { track: song(192485479, 'Juicy Fruit', 'Mtume'), points: 10 },
       { track: song(204669732, 'Big Poppa', 'The Notorious B.I.G.'), points: 1 },
     ],
     nudge: 'Same artist, +1. Safe, but there’s more on the table. Try the other one.',

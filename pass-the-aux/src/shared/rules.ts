@@ -18,7 +18,7 @@ export const RULES = {
   /** links that complete a solo run */
   soloLinks: 10,
   points: { artist: 1, title: 2, speed: 1 },
-  sampleBonus: { artist: 3, shared: 4, direct: 5 } as Record<SampleKind, number>,
+  sampleBonus: { artist: 3, shared: 7, direct: 8 } as Record<SampleKind, number>,
 };
 
 export const SAMPLE_LABEL: Record<SampleKind, string> = {
@@ -40,8 +40,15 @@ export function norm(s: string): string {
     .trim();
 }
 
+/** Acts credited two ways that the general matching can't see are the same. */
+const SAME_ACT: Record<string, string> = {
+  'jackson five': 'jackson 5', 'underground kingz': 'ugk', 'evelyn champagne king': 'evelyn king', 'soul to soul': 'soul ii soul',
+  'nyc peech boys': 'peech boys', kylie: 'kylie minogue',
+};
+
 export function normArtist(s: string): string {
-  return norm(s).replace(/^the /, '');
+  const name = norm(s).replace(/^the /, '');
+  return SAME_ACT[name] ?? name;
 }
 
 /** Groups whose names contain a separator and must not be split into "members". */
@@ -75,7 +82,9 @@ const WHOLE_NAMES = new Set(
 
 const SEPARATORS = /\s*(?:,|&|\+|\bfeat\.?(?=\s)|\bft\.?(?=\s)|\bfeaturing\b|\bvs\.?(?=\s))\s*/i;
 
-function splitNames(raw: string): string[] {
+function splitNames(credit: string): string[] {
+  // "¥$" is Kanye West and Ty Dolla $ign. It has no letters in it, so on its own it would come out blank.
+  const raw = credit.trim() === '¥$' ? 'Kanye West, Ty Dolla $ign' : credit;
   const whole = normArtist(raw);
   if (!whole) return [];
   if (WHOLE_NAMES.has(whole)) return [whole];
@@ -186,15 +195,27 @@ function overlap(a: string[], b: string[]): boolean {
   return a.some((x) => b.includes(x));
 }
 
-function isSong(r: SongRef, t: SongRef): boolean {
-  return r.title === t.title && overlap(r.artists, t.artists);
+/**
+ * Is this the same act under a longer or shorter credit? "Barry White" and "Barry White and His Orchestra" are.
+ * The shorter one has to be at least two words, so "Prince" isn't "Prince Royce". Only used once the titles already match.
+ */
+function sameAct(a: string[], b: string[]): boolean {
+  const longer = (x: string, y: string) => x.includes(' ') && y.startsWith(`${x} `);
+  return a.some((x) => b.some((y) => longer(x, y) || longer(y, x)));
 }
 
-const recordName = (r: SongRef) => `${r.title} by ${r.artists[0]}`;
+/** "Funkytown" and "Funky Town" are one title. */
+const squash = (title: string) => title.replace(/ /g, '');
+
+function isSong(r: SongRef, t: SongRef): boolean {
+  return squash(r.title) === squash(t.title) && (overlap(r.artists, t.artists) || sameAct(r.artists, t.artists));
+}
 
 /** Documented samples only. If a sample isn't in the data, it doesn't exist as far as scoring goes. */
 export class SampleGraph {
   private byTitle = new Map<string, { song: SongRef; source: SongRef; label: string }[]>();
+  /** every sampled record, by title */
+  private records = new Map<string, SongRef[]>();
   /** how many times each record has been sampled */
   private uses = new Map<string, number>();
 
@@ -202,23 +223,31 @@ export class SampleGraph {
     for (const [a, t, sa, st] of rows) {
       const entry = { song: ref(a, t), source: ref(sa, st), label: `${st} by ${sa}` };
       if (isSong(entry.source, entry.song)) continue; // another version of the same song, not a sample
-      const source = recordName(entry.source);
+      const known = this.records.get(squash(entry.source.title)) ?? this.records.set(squash(entry.source.title), []).get(squash(entry.source.title))!;
+      if (!known.some((r) => isSong(r, entry.source))) known.push(entry.source);
+      const source = this.recordName(entry.source);
       this.uses.set(source, (this.uses.get(source) ?? 0) + 1);
-      const list = this.byTitle.get(entry.song.title);
+      const list = this.byTitle.get(squash(entry.song.title));
       if (list) list.push(entry);
-      else this.byTitle.set(entry.song.title, [entry]);
+      else this.byTitle.set(squash(entry.song.title), [entry]);
     }
   }
 
+  /** One name per record, however it's credited, so a sample can't score twice in a match under two names. */
+  private recordName(r: SongRef): string {
+    const { title, artists } = this.records.get(squash(r.title))?.find((k) => isSong(k, r)) ?? r;
+    return `${title} by ${artists[0]}`;
+  }
+
   private sourcesOf(t: SongRef): SongRef[] {
-    return (this.byTitle.get(t.title) ?? []).filter((e) => isSong(e.song, t)).map((e) => e.source);
+    return (this.byTitle.get(squash(t.title)) ?? []).filter((e) => isSong(e.song, t)).map((e) => e.source);
   }
 
   /** The songs a track samples, written for people to read, most sampled source first. */
   sampledIn(t: Pick<Track, 'artist' | 'title'>): string[] {
     const song = ref(t.artist, t.title);
-    const hits = (this.byTitle.get(song.title) ?? []).filter((e) => isSong(e.song, song));
-    const labels = new Map(hits.map((e) => [recordName(e.source), e.label]));
+    const hits = (this.byTitle.get(squash(song.title)) ?? []).filter((e) => isSong(e.song, song));
+    const labels = new Map(hits.map((e) => [this.recordName(e.source), e.label]));
     return [...labels].sort(([a], [b]) => this.uses.get(b)! - this.uses.get(a)!).map(([, label]) => label);
   }
 
@@ -229,9 +258,9 @@ export class SampleGraph {
     const sa = this.sourcesOf(ra);
     const sb = this.sourcesOf(rb);
     const out: SampleLink[] = [];
-    if (sa.some((s) => isSong(s, rb))) out.push({ kind: 'direct', by: 'prev', value: recordName(rb) });
-    if (sb.some((s) => isSong(s, ra))) out.push({ kind: 'direct', by: 'next', value: recordName(ra) });
-    for (const x of sa) if (sb.some((y) => isSong(x, y))) out.push({ kind: 'shared', value: recordName(x), record: x.record });
+    if (sa.some((s) => isSong(s, rb))) out.push({ kind: 'direct', by: 'prev', value: this.recordName(rb) });
+    if (sb.some((s) => isSong(s, ra))) out.push({ kind: 'direct', by: 'next', value: this.recordName(ra) });
+    for (const x of sa) if (sb.some((y) => isSong(x, y))) out.push({ kind: 'shared', value: this.recordName(x), record: x.record });
     for (const [sources, other] of [[sa, rb], [sb, ra]] as const) {
       for (const s of sources) {
         const artist = s.artists.find((n) => other.artists.includes(n));

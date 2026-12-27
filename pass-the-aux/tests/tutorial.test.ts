@@ -61,8 +61,8 @@ group('scoring moment', () => {
   it('names a shared source, but never points at one that could still score', () => {
     const g = new SampleGraph([['Star', 'Hit', 'Legend', 'The Break'], ['Other', 'Tune', 'Legend', 'The Break']]);
     const shared = score(evaluate(t('Star', 'Hit'), t('Other', 'Tune'), [], { ...graphs, samples: g }), 60)!;
-    expect(describe(t('Star', 'Hit'), t('Other', 'Tune'), shared).line).toBe('Both sampled “The Break” by Legend');
-    // "Hit" is on the table now and samples "The Break". Playing that would be +5, so nothing sent may name it.
+    expect(describe(t('Star', 'Hit'), t('Other', 'Tune'), shared).line).toBe('Both sample “The Break”');
+    // "Hit" is on the table now and samples "The Break". Playing that would be the biggest bonus, so nothing sent may name it.
     const artist = score(evaluate(t('Legend', 'Zebra'), t('Star', 'Hit'), [], { ...graphs, samples: g }), 60)!;
     expect(artist.breakdown[0].pts).toBe(3);
     expect(JSON.stringify(artist)).not.toMatch(/the break|"by"/i);

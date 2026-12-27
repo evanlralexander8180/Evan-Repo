@@ -37,8 +37,8 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 | Every full 10 seconds left on the clock when a song goes down, free picks included | +1 |
 | Answer inside 10 seconds | +1 |
 | Bonus: the pick is by an artist the last song sampled | +3 |
-| Bonus: both songs sample the same record | +4 |
-| Bonus: one song samples the other | +5 |
+| Bonus: both songs sample the same record | +7 |
+| Bonus: one song samples the other, the original | +8 |
 
 - 60 seconds a turn, 10 turns each. The opener is a free pick.
 - No connection, or no answer in time, is a strike. The opponent then gets a free pick. Five strikes loses the match.
@@ -49,7 +49,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - Spelling is loose for title words: "Playas" matches "Players", "Rollin'" matches "Rolling", "Luv" matches "Love". The rules are in `src/shared/spelling.ts`.
 - Words in parentheses count. Labels that say which recording it is don't (Remix, Radio Edit, Live, Part 2, Interlude), in parentheses or on the end of a title, or every remix would connect to every other. The same words count when they're part of the song's name: "(On the Radio)", "(Dance With Me)", "Live Forever", "Part of Me". Featured artists in parentheses count as artists, not words.
 - Time points use the moment the pick reaches the server, so a slow song lookup doesn't cost anything. Songs the game deals in solo earn nothing.
-- Sample bonuses only come from documented samples in `data/samples.tsv` and `data/samples-extra.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original.
+- Sample bonuses only come from documented samples in `data/samples.tsv` and `data/samples-extra.tsv`. If it isn't listed, it doesn't score. Rows where a song is listed as sampling another version of itself are ignored. A sample on a remix does not count for the original. A record matches under a longer or shorter credit ("Barry White" and "Barry White and His Orchestra") when the title is the same.
 - Ratings use Elo (K=32), starting at 1000.
 
 ### Team battles

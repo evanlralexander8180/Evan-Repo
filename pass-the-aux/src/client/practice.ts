@@ -9,7 +9,7 @@ export function practiceFeed(step: number, on: Track, pick: Track): FeedEntry[] 
       ]
     : [
         { label: 'Title word "juicy"', pts: 2, link: { kind: 'title', value: 'juicy' } },
-        { label: 'Direct sample: juicy fruit by mtume', pts: 5, link: { kind: 'sample', value: 'juicy fruit by mtume' }, sample: { kind: 'direct', by: 'prev' } },
+        { label: 'Direct sample: juicy fruit by mtume', pts: 8, link: { kind: 'sample', value: 'juicy fruit by mtume' }, sample: { kind: 'direct', by: 'prev' } },
       ];
   return [
     { n: 1, kind: 'play', by: 0, track: on, points: 0, breakdown: [], free: true },

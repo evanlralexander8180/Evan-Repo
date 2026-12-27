@@ -43,7 +43,7 @@ export function describe(prev: Track, next: Track, f: Pick<FeedEntry, 'breakdown
     const [flip, original] = who === 'prev' ? [prev, next] : [next, prev];
     const line =
       kind === 'direct' ? `${q(flip.title)} samples ${q(original.title)}`
-      : kind === 'shared' && record ? `Both sampled ${q(record.title)} by ${record.artist}`
+      : kind === 'shared' && record ? `Both sample ${q(record.title)}`
       : `Linked by a ${credit(sample.link!.value, next, prev)} sample`;
     return { headline: 'They’re cousins.', line };
   }

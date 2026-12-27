@@ -18,7 +18,7 @@ export type SampleKind = 'direct' | 'shared' | 'artist';
 /** What a sample link is made of, for the scoring moment. */
 export interface SampleInfo {
   kind: SampleKind;
-  /** direct only: which song does the sampling. An artist link leaves this out, since saying it would point at a +5. */
+  /** direct only: which song does the sampling. An artist link leaves this out, since saying it would point at the biggest bonus. */
   by?: 'prev' | 'next';
   /** the record both songs sample. Only set for a shared source, which is off limits once it scores. */
   record?: { title: string; artist: string };

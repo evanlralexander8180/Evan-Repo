@@ -136,7 +136,7 @@ export function Tutorial({ kind, go, done }: { kind: Kind; go: string; done: () 
 
 const AFTER = [
   `Shared word, +${RULES.points.title}. Same artist, +${RULES.points.artist}. They add up.`,
-  `“Juicy” is built on “Juicy Fruit.” A sample is worth up to +${RULES.sampleBonus.direct}, on top of the shared word.`,
+  `“Juicy” is built on “Juicy Fruit.” Play the original for +${RULES.sampleBonus.direct}, or another song that samples it for +${RULES.sampleBonus.shared}.`,
 ];
 
 const lessonWords = (step: number, on: Track, pick: Track) => describe(on, pick, practiceFeed(step, on, pick)[1]);

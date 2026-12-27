@@ -128,8 +128,10 @@ describe('links and scoring', () => {
     expect(graph.links(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'))[0].kind).toBe('shared');
     expect(graph.links(stronger, t('Daft Punk', 'One More Time'))[0].kind).toBe('artist');
     expect(graph.links(stronger, t('Drake', 'Passionfruit'))).toEqual([]);
-    // direct sample + shared word "stronger" = 5 + 2
-    expect(score(evaluate(stronger, hbfs, [], graphs), 60)!.points).toBe(7);
+    // direct sample + shared word "stronger" = 8 + 2
+    expect(score(evaluate(stronger, hbfs, [], graphs), 60)!.points).toBe(10);
+    // two songs built on one record, a point less than the original
+    expect(score(evaluate(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'), [], graphs), 60)!.points).toBe(7);
     // a sample alone is a valid connection
     expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), [], graphs), 60)!.points).toBe(3);
   });
@@ -562,6 +564,22 @@ describe('shipped data', () => {
   it('has the documented samples', () => {
     expect(real.samples.links(t('The Notorious B.I.G.', 'Juicy'), t('Mtume', 'Juicy Fruit'))[0].kind).toBe('direct');
     expect(real.samples.links(t('Kanye West', 'Stronger'), t('Daft Punk', 'Harder, Better, Faster, Stronger'))[0].kind).toBe('direct');
+  });
+  it('counts songs as cousins even when their sample is credited two ways', () => {
+    for (const [a, b] of [
+      [t('A Tribe Called Quest', 'The Love'), t('Biz Markie', 'Young Girl Bluez')], // "Doug E. Fresh & M.C. Ricky D", and with "and"
+      [t('Shawty Lo', 'Dey Know'), t('Kirk Franklin & GloRilla', 'This Time')],
+    ]) expect([a.title, real.samples.links(a, b)[0]?.kind]).toEqual([a.title, 'shared']);
+    const g = new SampleGraph([
+      ['X', 'One', 'Barry White', 'Playing'], ['Y', 'Two', 'Barry White and His Orchestra', 'Playing'],
+      ['Z', 'Three', 'Prince', 'Kiss'], ['W', 'Four', 'Prince Royce', 'Kiss'], ['V', 'Five', 'Lipps, Inc.', 'Funkytown'], ['U', 'Six', 'Lipps, Inc.', 'Funky Town'],
+    ]);
+    expect(g.links(t('X', 'One'), t('Y', 'Two'))[0].kind).toBe('shared');
+    expect(g.links(t('V', 'Five'), t('U', 'Six'))[0].kind).toBe('shared');
+    expect(g.links(t('Z', 'Three'), t('W', 'Four'))).toEqual([]);
+    // one name per record, so it can't score twice in a match
+    expect(g.links(t('Y', 'Two'), t('Barry White and His Orchestra', 'Playing'))[0].value).toBe(g.links(t('X', 'One'), t('Barry White', 'Playing'))[0].value);
+    expect(real.samples.links(t('¥$, Kanye West & Ty Dolla $ign', 'GOOD (DON’T DIE)'), t('Donna Summer', 'I Feel Love'))[0]?.kind).toBe('direct');
   });
   it('adds documented samples MusicBrainz is missing', () => {
     const dey = t('Shawty Lo', 'Dey Know');
