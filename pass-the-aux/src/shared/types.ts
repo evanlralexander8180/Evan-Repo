@@ -20,7 +20,7 @@ export interface SampleInfo {
   kind: SampleKind;
   /** direct only: which song does the sampling. An artist link leaves this out, since saying it would point at the biggest bonus. */
   by?: 'prev' | 'next';
-  /** the record both songs sample. Only set for a shared source, which is off limits once it scores. */
+  /** the record both songs sample. Left out while playing that record could still score. */
   record?: { title: string; artist: string };
 }
 
@@ -76,6 +76,8 @@ export interface Link {
   value: string;
   /** the word as the title writes it, when that isn't the form it's matched in */
   say?: string;
+  /** two songs scored for sharing this sample. That's used up, but the original can still score. */
+  cousins?: true;
 }
 
 /** A link that can't score right now. */

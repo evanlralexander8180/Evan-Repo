@@ -335,9 +335,10 @@ export function evaluate(prev: Track, next: Track, closed: BlockedLink[], graphs
   const pw = wordsIn(prev.title);
   const nw = wordsIn(next.title);
   const blocked = new Set<string>();
-  const open = (kind: Link['kind'], value: string) => {
-    const hit = closed.find((l) => l.kind === kind && l.value === value);
-    if (hit) {
+  const open = (kind: Link['kind'], value: string, original = false) => {
+    const hit = closed.find((l) => l.kind === kind && l.value === value && !(l.cousins && original));
+    if (hit?.cousins) blocked.add('two songs already scored off that sample'); // no names: the original can still score
+    else if (hit) {
       const wait = hit.turnsLeft === null ? '' : ` for ${hit.turnsLeft} more turn${hit.turnsLeft === 1 ? '' : 's'}`;
       blocked.add(`${LINK_NAME[kind]} "${hit.say ?? value}"${wait}`);
     }
@@ -354,7 +355,7 @@ export function evaluate(prev: Track, next: Track, closed: BlockedLink[], graphs
     groups: [...pairs].filter((p) => open('group', p)),
     words: [...nw.keys()].filter((w) => pw.has(w) && open('title', w)),
     say: nw,
-    sample: graphs.samples.links(prev, next).find((l) => open('sample', l.value)) ?? null,
+    sample: graphs.samples.links(prev, next).find((l) => open('sample', l.value, l.kind === 'direct')) ?? null,
     blocked: blocked.size ? [...blocked].join(', ') : null,
   };
 }
@@ -396,7 +397,7 @@ export function score(ev: Evaluation, elapsedSeconds: number): Score | null {
   else if (ev.groups.length) add({ kind: 'group', value: ev.groups[0] }, `Group member: ${ev.groups[0]}`, RULES.points.artist);
   if (ev.sample) {
     const { value, ...sample } = ev.sample;
-    add({ kind: 'sample', value }, `${SAMPLE_LABEL[sample.kind]}: ${value}`, RULES.sampleBonus[sample.kind], sample);
+    add({ kind: 'sample', value, ...(sample.kind === 'shared' && { cousins: true as const }) }, `${SAMPLE_LABEL[sample.kind]}: ${value}`, RULES.sampleBonus[sample.kind], sample);
   }
   if (!breakdown.length) return null;
   if (elapsedSeconds <= RULES.speedBonusSeconds) breakdown.push({ label: 'Quick draw', pts: RULES.points.speed });

@@ -37,7 +37,7 @@ export function Blocked({ links }: { links: BlockedLink[] }) {
       <span>
         {BLOCK_GROUPS.flatMap(({ kinds }) => links.filter((l) => kinds.includes(l.kind))).map((l) => (
           <span className="link-off" key={l.kind + l.value}>
-            {l.kind === 'title' ? `“${l.say ?? l.value}”` : <b>{l.value}</b>}
+            {l.kind === 'title' ? `“${l.say ?? l.value}”` : l.cousins ? <>that shared sample, <b>original still open</b></> : <b>{l.value}</b>}
             {l.turnsLeft === null ? '' : ` for ${l.turnsLeft} turn${l.turnsLeft === 1 ? '' : 's'}`}
           </span>
         ))}

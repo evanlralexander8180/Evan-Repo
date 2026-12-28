@@ -45,7 +45,7 @@ To run the account tests against Postgres too: `TEST_DATABASE_URL=postgres://...
 - Search by song or artist. Apple handles close misspellings.
 - No repeating a song in a match.
 - The same artist or title word can score twice in a row, by either player. After that it is off limits to both for the next 3 turns, counting every turn (misses too), then it comes back.
-- Samples and group links work once per match.
+- Samples and group links work once per match, with one exception: after two songs score for sharing a sample, the original can still score once. Until then the game doesn't name it, or the next player would get it for free.
 - Spelling is loose for title words: "Playas" matches "Players", "Rollin'" matches "Rolling", "Luv" matches "Love". The rules are in `src/shared/spelling.ts`.
 - Words in parentheses count. Labels that say which recording it is don't (Remix, Radio Edit, Live, Part 2, Interlude), in parentheses or on the end of a title, or every remix would connect to every other. The same words count when they're part of the song's name: "(On the Radio)", "(Dance With Me)", "Live Forever", "Part of Me". Featured artists in parentheses count as artists, not words.
 - Time points use the moment the pick reaches the server, so a slow song lookup doesn't cost anything. Songs the game deals in solo earn nothing.
@@ -80,7 +80,7 @@ New players get a short tutorial before their first battle or solo run: two prac
 ### When points land
 
 - The two covers slide together, the link is named, and the points count up. Tap to skip. The clock and the rules don't wait for it.
-- On a direct or shared sample, a few seconds of the original play first. The clip is Apple's 30-second preview, so it may not include the exact part that was sampled.
+- On a direct sample, or a shared one whose original is no longer open, a few seconds of the original play first. The clip is Apple's 30-second preview, so it may not include the exact part that was sampled.
 - When a game ends, the chain plays back, then **Share recap** can turn it into a video.
 
 ### Recaps

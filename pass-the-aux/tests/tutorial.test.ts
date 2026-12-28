@@ -62,6 +62,8 @@ group('scoring moment', () => {
     const g = new SampleGraph([['Star', 'Hit', 'Legend', 'The Break'], ['Other', 'Tune', 'Legend', 'The Break']]);
     const shared = score(evaluate(t('Star', 'Hit'), t('Other', 'Tune'), [], { ...graphs, samples: g }), 60)!;
     expect(describe(t('Star', 'Hit'), t('Other', 'Tune'), shared).line).toBe('Both sample “The Break”');
+    const hidden = { breakdown: shared.breakdown.map((b) => (b.sample ? { ...b, sample: { kind: 'shared' as const } } : b)) };
+    expect(describe(t('Star', 'Hit'), t('Other', 'Tune'), hidden).line).toBe('Same sample. Play the original for +8.');
     // "Hit" is on the table now and samples "The Break". Playing that would be the biggest bonus, so nothing sent may name it.
     const artist = score(evaluate(t('Legend', 'Zebra'), t('Star', 'Hit'), [], { ...graphs, samples: g }), 60)!;
     expect(artist.breakdown[0].pts).toBe(3);

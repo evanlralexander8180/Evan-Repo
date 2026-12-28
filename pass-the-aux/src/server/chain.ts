@@ -1,6 +1,6 @@
 import { RULES, evaluate, score, songKey } from '../shared/rules';
 import type { Graphs, Score } from '../shared/rules';
-import type { BlockedLink, Link, Track } from '../shared/types';
+import type { BlockedLink, FeedEntry, Link, Track } from '../shared/types';
 
 export type Attempt = { ok: true; score: Score } | { ok: false; reason: string };
 
@@ -10,7 +10,8 @@ const idOf = (l: Link) => `${l.kind}|${l.value}`;
  * The run of connected songs. Battles and solo runs share these rules.
  *
  * Artists and words can score back to back up to RULES.maxInARow times, then rest for RULES.restTurns
- * turns. Group links and samples work once per match.
+ * turns. Group links and samples work once per match, except that after two songs score for sharing a sample,
+ * the original can still score once.
  */
 export class Chain {
   current: Track | null = null;
@@ -33,6 +34,25 @@ export class Chain {
     return this.closed
       .filter((c) => c.until === null || c.until > this.turns)
       .map((c) => ({ ...c.link, turnsLeft: c.until === null ? null : c.until - this.turns }));
+  }
+
+  /** What players see of `blocked`. A sample whose original can still score goes unnamed. */
+  blockedView(): BlockedLink[] {
+    return this.blocked().map((l, i) => (l.cousins ? { ...l, value: `cousins ${i}` } : l));
+  }
+
+  /** What players see of the feed mid-game. Naming a shared sample would hand the next player the original. */
+  feedView(feed: FeedEntry[]): FeedEntry[] {
+    const secret = new Set(this.closed.filter((c) => c.link.cousins).map((c) => c.link.value));
+    if (!secret.size) return feed;
+    return feed.map((f) => ({
+      ...f,
+      breakdown: f.breakdown.map((b) =>
+        b.link?.cousins && secret.has(b.link.value)
+          ? { label: 'Same sample', pts: b.pts, link: { kind: 'sample' as const, value: 'cousins', cousins: true as const }, sample: { kind: 'shared' as const } }
+          : b,
+      ),
+    }));
   }
 
   /** A player puts a song down with no connection needed: an opener or a free pick. That ends any streak. */
@@ -58,6 +78,7 @@ export class Chain {
     this.turns += 1;
     for (const link of s.links) {
       if (link.kind === 'group' || link.kind === 'sample') {
+        this.closed = this.closed.filter((c) => idOf(c.link) !== idOf(link)); // the original closes what its cousins left open
         this.closed.push({ link, until: null });
         continue;
       }

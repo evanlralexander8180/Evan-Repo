@@ -147,7 +147,7 @@ describe('links and scoring', () => {
   });
   it('burns a sampled record and a sampled artist', () => {
     const first = score(evaluate(t('Mariah Carey', 'Fantasy'), t('Latto', 'Big Energy'), [], graphs), 60)!;
-    expect(first.links).toEqual([{ kind: 'sample', value: 'genius of love by tom tom club' }]);
+    expect(first.links).toEqual([{ kind: 'sample', value: 'genius of love by tom tom club', cousins: true }]);
     expect(score(evaluate(t('Latto', 'Big Energy'), t('Mariah Carey', 'Fantasy'), closed(first.links), graphs), 60)).toBeNull();
     const artist = closed([{ kind: 'sample', value: 'stevie wonder' }]);
     expect(score(evaluate(t('Coolio', "Gangsta's Paradise"), t('Stevie Wonder', 'Superstition'), artist, graphs), 60)).toBeNull();
@@ -235,6 +235,32 @@ describe('back to back limits', () => {
     const chain = drakeTwice();
     const result = chain.connect(t('Drake', 'Song2 Again'), 60);
     expect(result).toMatchObject({ ok: true, score: { points: 2 } }); // the word only
+  });
+
+  it('leaves the original open after two cousins score, without naming it', () => {
+    const more = { ...graphs, samples: new SampleGraph([...SAMPLES, ['Third', 'Zebra', 'Tom Tom Club', 'Genius of Love']]) };
+    const source = t('Tom Tom Club', 'Genius of Love');
+    const start = () => {
+      const chain = new Chain(more);
+      chain.open(t('Mariah Carey', 'Fantasy'));
+      const won = chain.connect(t('Latto', 'Big Energy'), 60);
+      if (!won.ok) throw new Error('cousins should connect');
+      return { chain, feed: [{ n: 2, kind: 'play' as const, by: 0, track: t('Latto', 'Big Energy'), points: 7, breakdown: won.score.breakdown }] };
+    };
+    const { chain, feed } = start();
+    expect(JSON.stringify([chain.feedView(feed), chain.blockedView()])).not.toMatch(/genius|tom tom/i);
+    expect(chain.connect(t('Third', 'Zebra'), 60)).toEqual({ ok: false, reason: 'Off limits: two songs already scored off that sample' });
+    expect(chain.connect(source, 60)).toMatchObject({ ok: true, score: { points: 8 } });
+    // now it's used up, so it can be named
+    expect(chain.blockedView()).toEqual([{ kind: 'sample', value: 'genius of love by tom tom club', turnsLeft: null }]);
+    expect(JSON.stringify(chain.feedView(feed))).toMatch(/genius of love/i);
+    // a cousin can still link back to the original by its artist, at the smaller bonus
+    expect(chain.connect(t('Third', 'Zebra'), 60)).toMatchObject({ ok: true, score: { points: RULES.sampleBonus.artist } });
+    // the original first closes it for cousins too
+    const other = new Chain(more);
+    other.open(t('Mariah Carey', 'Fantasy'));
+    expect(other.connect(source, 60).ok).toBe(true);
+    expect(other.connect(t('Third', 'Zebra'), 60)).toMatchObject({ ok: true, score: { points: RULES.sampleBonus.artist } });
   });
 
   it('keeps samples and group links to once a match', () => {

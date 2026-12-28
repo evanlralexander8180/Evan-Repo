@@ -1,4 +1,4 @@
-import { cleanTitle, creditName, wordsIn } from '../shared/rules';
+import { cleanTitle, creditName, RULES, wordsIn } from '../shared/rules';
 import type { FeedEntry, Track } from '../shared/types';
 
 export interface Hit {
@@ -44,6 +44,7 @@ export function describe(prev: Track, next: Track, f: Pick<FeedEntry, 'breakdown
     const line =
       kind === 'direct' ? `${q(flip.title)} samples ${q(original.title)}`
       : kind === 'shared' && record ? `Both sample ${q(record.title)}`
+      : kind === 'shared' ? `Same sample. Play the original for +${RULES.sampleBonus.direct}.`
       : `Linked by a ${credit(sample.link!.value, next, prev)} sample`;
     return { headline: 'They’re cousins.', line };
   }
