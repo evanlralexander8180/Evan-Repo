@@ -127,6 +127,7 @@ src/client/color.ts   cover colors and palettes (pure, tested)
 data/samples.tsv      23,000 documented samples (generated, don't edit)
 data/groups.tsv       who has been in which group (generated, don't edit)
 data/groups-extra.tsv members the build leaves out (edit this one)
+data/samples-wikidata.tsv  song samples from Wikidata that MusicBrainz is missing
 data/samples-extra.tsv  documented samples MusicBrainz is missing, kept by hand with where each is documented
 data/starters.ts      every song a solo run deals, each with a documented sample
 data/demo.ts          offline demo catalog
@@ -137,6 +138,10 @@ The server owns every rule. Clients send a track id and get back room snapshots.
 ## Refreshing the music data
 
 Samples and group members come from [MusicBrainz](https://musicbrainz.org), whose core data is public domain (CC0). To rebuild with their latest export (about 8 GB), follow the steps at the top of `scripts/build-data.ts`. A missing sample can be added on MusicBrainz by anyone, and it shows up on the next rebuild.
+
+`data/samples-wikidata.tsv` adds the song samples [Wikidata](https://www.wikidata.org/wiki/Property:P5707) (also CC0) has and MusicBrainz doesn't. `data/samples-extra.tsv` is kept by hand, with where each one is documented.
+
+Don't import WhoSampled data. It is the biggest list, but the copies of it on GitHub have no license, and the [130k research set](https://github.com/MTG/whosampled-130k-dataset) is for non-commercial scientific research only.
 
 ## Known limits
 

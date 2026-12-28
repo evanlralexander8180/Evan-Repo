@@ -607,6 +607,16 @@ describe('shipped data', () => {
     expect(g.links(t('Y', 'Two'), t('Barry White and His Orchestra', 'Playing'))[0].value).toBe(g.links(t('X', 'One'), t('Barry White', 'Playing'))[0].value);
     expect(real.samples.links(t('¥$, Kanye West & Ty Dolla $ign', 'GOOD (DON’T DIE)'), t('Donna Summer', 'I Feel Love'))[0]?.kind).toBe('direct');
   });
+  it('knows famous samples added from Wikidata and by hand', () => {
+    for (const [a, b] of [
+      [t('Kris Kross', 'Jump'), t('The Jackson 5', 'I Want You Back')],
+      [t('Big Daddy Kane', "Ain't No Half-Steppin'"), t('The Emotions', 'Blind Alley')],
+      [t('2Pac', 'Keep Ya Head Up (feat. Dave Hollister)'), t('The Five Stairsteps', 'O-o-h Child')],
+      [t('Mos Def', 'Ms. Fat Booty'), t('Aretha Franklin', 'One Step Ahead')],
+    ]) expect([a.title, real.samples.links(a, b)[0]?.kind]).toEqual([a.title, 'direct']);
+    // Biz Markie and Fat Joe both use the same Lee Dorsey record
+    expect(real.samples.links(t('Biz Markie', 'Just a Friend'), t('Fat Joe', 'Flow Joe'))[0]?.kind).toBe('shared');
+  });
   it('adds documented samples MusicBrainz is missing', () => {
     const dey = t('Shawty Lo', 'Dey Know');
     for (const now of [t('Kirk Franklin & GloRilla', 'This Time'), t('Kirk Franklin', 'This Time (feat. GloRilla)')]) {
